@@ -125,11 +125,16 @@ class FretImeService : InputMethodService() {
             } else {
                 @Suppress("DEPRECATION") insets.systemWindowInsetBottom
             }
-            v.setPadding(0, 0, 0, bottom)
+            // Extra room so the system's keyboard-switch icon never touches the Enter key.
+            v.setPadding(0, 0, 0, bottom + (EXTRA_BOTTOM_DP * resources.displayMetrics.density).toInt())
             insets
         }
         root = box
         return box
+    }
+
+    private companion object {
+        const val EXTRA_BOTTOM_DP = 28
     }
 
     private fun heightPx(): Int = (heightDp * resources.displayMetrics.density).toInt()

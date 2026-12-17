@@ -71,6 +71,7 @@ class _Rig {
 
 void main() {
   main2();
+  heightModes();
   test('letters are lower case, first letter follows shift', () {
     final r = _Rig(caps: true);
     expect(r.c.shift, 1);
@@ -343,5 +344,18 @@ void main2() {
     r.c.pointerUp(2, r.key('H')); // newer thumb lifts first
     r.c.pointerUp(1, r.key('T'));
     expect(r.host.text, 'th');
+  });
+}
+
+void heightModes() {
+  test('three keyboard heights: short, medium, tall', () {
+    double h(int pct) {
+      final s = _settings()..heightPercent = pct;
+      return _Rig(settings: s).c.totalHeight;
+    }
+
+    expect(h(88), lessThan(h(100)));
+    expect(h(100), 276);
+    expect(h(112), greaterThan(h(100)));
   });
 }

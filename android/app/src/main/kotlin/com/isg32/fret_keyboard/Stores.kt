@@ -79,7 +79,7 @@ class Stores private constructor(private val ctx: Context) {
             .putBoolean("clearAutomatically", s.clearAutomatically)
             .putInt("clearAfterMinutes", s.clearAfterMinutes.toInt().coerceAtLeast(1))
             .putInt("theme", s.theme.raw)
-            .putInt("heightPercent", s.heightPercent.toInt().coerceIn(70, 130))
+            .putInt("heightPercent", s.heightPercent.toInt().coerceIn(80, 120))
             .apply()
     }
 

@@ -4,6 +4,16 @@ import '../bridge/keyboard_api.g.dart';
 import 'settings_model.dart';
 import 'try_page.dart';
 
+/// The three keyboard heights, as a percent of the design height.
+const heightShort = 88;
+const heightMedium = 100;
+const heightTall = 112;
+
+int nearestHeight(int percent) {
+  const all = [heightShort, heightMedium, heightTall];
+  return all.reduce((a, b) => (a - percent).abs() <= (b - percent).abs() ? a : b);
+}
+
 const _ink = Color(0xFF1F2A30);
 const _green = Color(0xFF1E7A3C);
 
@@ -167,15 +177,19 @@ class SettingsScreen extends StatelessWidget {
           listenable: model,
           builder: (_, _) => ListTile(
             title: const Text('Keyboard height'),
-            subtitle: Slider(
-              value: model.settings.heightPercent.toDouble(),
-              min: 80,
-              max: 120,
-              divisions: 8,
-              label: '${model.settings.heightPercent}%',
-              onChanged: (v) => model.change((s) => s.heightPercent = v.round()),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: heightShort, label: Text('Short')),
+                  ButtonSegment(value: heightMedium, label: Text('Medium')),
+                  ButtonSegment(value: heightTall, label: Text('Tall')),
+                ],
+                selected: {nearestHeight(model.settings.heightPercent)},
+                onSelectionChanged: (v) => model.change((s) => s.heightPercent = v.first),
+              ),
             ),
-            trailing: Text('${model.settings.heightPercent}%'),
           ),
         ),
         _nav('Try the keyboard', 'Type here without switching', () => open(TryPage(model: model))),
