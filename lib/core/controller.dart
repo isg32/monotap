@@ -15,11 +15,15 @@ enum _Zone { none, strip, key, emojiTab, emojiGrid, clipHeader, clipCards, undoB
 enum PopupAction { commit, settings, paste }
 
 class PopupItem {
-  const PopupItem(this.label, {this.commit, this.action = PopupAction.commit, this.icon});
+  const PopupItem(this.label, {this.commit, this.action = PopupAction.commit, this.icon, this.base});
   final String label;
   final String? commit;
   final PopupAction action;
   final String? icon;
+
+  /// Set for skin-tone choices: the emoji this is a variant of.
+  final String? base;
+  bool get isEmoji => base != null;
 }
 
 class PopupState {
@@ -61,8 +65,10 @@ class ClipMenu {
 }
 
 class _Ptr {
-  _Ptr(this.id, this.start, this.zone) : pos = start;
+  _Ptr(this.id, this.start, this.zone, this.seq) : pos = start;
   final int id;
+  final int seq; // press order, oldest first
+  bool fired = false; // its character was already typed (see _releaseOlder)
   final Offset start;
   Offset pos;
   final _Zone zone;
@@ -112,6 +118,14 @@ class KeyboardController extends ChangeNotifier {
   int _shift = 0; // 0 off, 1 once, 2 caps lock
   double _width = 0;
   PageGeom? _geom;
+
+  /// Bumps whenever the set of keys or their places changes (for TalkBack).
+  final ValueNotifier<int> layoutVersion = ValueNotifier<int>(0);
+  void _invalidateGeom() {
+    _geom = null;
+    layoutVersion.value++;
+  }
+
   int _lastShiftTapMs = 0;
   bool _symbolTyped = false;
   String? _chip;
@@ -121,6 +135,7 @@ class KeyboardController extends ChangeNotifier {
   bool _disposed = false;
 
   final Map<int, _Ptr> _ptrs = {};
+  int _seq = 0;
 
   FieldInfo get field => _field;
   Settings get settings => _settings;
@@ -162,6 +177,10 @@ class KeyboardController extends ChangeNotifier {
     if (w == _width) return;
     _width = w;
     _geom = null;
+    // Called while painting, so the version bump waits until the frame is done.
+    scheduleMicrotask(() {
+      if (!_disposed) layoutVersion.value++;
+    });
   }
 
   bool isPressed(KeyRect k) => _ptrs.values.any((p) => p.key == k && p.zone == _Zone.key && p.popup == null);
@@ -194,7 +213,7 @@ class KeyboardController extends ChangeNotifier {
     _clipMenu = null;
     _undo = null;
     _shift = _autoShiftWanted(info.autoCaps) ? 1 : 0;
-    _geom = null;
+    _invalidateGeom();
     _pushHeight();
     _notify();
   }
@@ -226,14 +245,14 @@ class KeyboardController extends ChangeNotifier {
 
   void updateSettings(Settings s) {
     _settings = s;
-    _geom = null;
+    _invalidateGeom();
     _pushHeight();
     _notify();
   }
 
   void updateEnvironment(Environment e) {
     _env = e;
-    _geom = null;
+    _invalidateGeom();
     _pushHeight();
     _notify();
   }
@@ -266,6 +285,7 @@ class KeyboardController extends ChangeNotifier {
     _cancelAll();
     _previewTimer?.cancel();
     _undoTimer?.cancel();
+    layoutVersion.dispose();
     super.dispose();
   }
 
@@ -321,7 +341,7 @@ class KeyboardController extends ChangeNotifier {
   void pointerDown(int id, Offset pos) {
     if (_ptrs.containsKey(id)) return;
     final zone = _zoneAt(pos);
-    final p = _Ptr(id, pos, zone);
+    final p = _Ptr(id, pos, zone, _seq++);
     _ptrs[id] = p;
     switch (zone) {
       case _Zone.key:
@@ -427,6 +447,11 @@ class KeyboardController extends ChangeNotifier {
     p.pos = pos;
     p.hold?.cancel();
     p.repeat?.cancel();
+    _releaseOlder(p);
+    if (p.fired) {
+      _notify();
+      return;
+    }
     final d = pos - p.start;
     if (p.popup != null) {
       _commitPopup(p);
@@ -500,6 +525,29 @@ class KeyboardController extends ChangeNotifier {
       _clipMenu = null;
     }
     _notify();
+  }
+
+  /// Keys type on lift. If a later thumb lifts first, letters still held by earlier
+  /// fingers are typed first, in press order, so "th" never comes out "ht".
+  void _releaseOlder(_Ptr lifting) {
+    final older = _ptrs.values
+        .where((q) =>
+            q.seq < lifting.seq &&
+            q.zone == _Zone.key &&
+            !q.fired &&
+            !q.consumed &&
+            q.popup == null &&
+            !q.sliding &&
+            q.key?.def.kind == KeyKind.char &&
+            (q.pos - q.start).distance <= 14)
+        .toList()
+      ..sort((a, b) => a.seq.compareTo(b.seq));
+    for (final q in older) {
+      q.fired = true;
+      q.hold?.cancel();
+      _activate(q.key!);
+    }
+    if (older.isNotEmpty) _hidePreview();
   }
 
   void pointerCancel(int id) {
@@ -636,7 +684,7 @@ class KeyboardController extends ChangeNotifier {
     if (_page == p) return;
     _page = p;
     _symbolTyped = false;
-    _geom = null;
+    _invalidateGeom();
     _popup = null;
     _clipMenu = null;
     if (p == KeyboardPage.emoji) {
@@ -771,7 +819,7 @@ class KeyboardController extends ChangeNotifier {
         _safe(() => host.pasteSystemClipboard());
       case PopupAction.commit:
         if (_page == KeyboardPage.emoji) {
-          _pickEmoji(it.commit!, base: it.label);
+          _pickEmoji(it.commit!, base: it.base ?? it.label);
         } else {
           _commit(it.commit!);
           if (_shift == 1) _shift = 0;
@@ -878,7 +926,7 @@ class KeyboardController extends ChangeNotifier {
 
   void _openSkinPopup(_Ptr p, EmojiEntry e) {
     final items = [
-      for (final v in [e.base, ...e.variants]) PopupItem(e.base, commit: v),
+      for (final v in [e.base, ...e.variants]) PopupItem(v, commit: v, base: e.base),
     ];
     _openPopup(p, items, 44);
   }

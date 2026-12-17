@@ -92,7 +92,7 @@ void main() {
     c.pointerUp(1, target);
     final chosen = q.items[2].commit!;
     expect(host.text, chosen);
-    expect(c.skins[q.items[2].label], chosen);
+    expect(c.skins[q.items[2].base], chosen);
   });
 
   test('clipboard: cards paste on tap, hold opens Pin/Delete, delete has undo', () async {

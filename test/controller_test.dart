@@ -70,6 +70,7 @@ class _Rig {
 }
 
 void main() {
+  main2();
   test('letters are lower case, first letter follows shift', () {
     final r = _Rig(caps: true);
     expect(r.c.shift, 1);
@@ -331,5 +332,16 @@ void main() {
     r.tap(chip.center);
     expect(r.host.text, '482913');
     expect(r.c.chip, isNull);
+  });
+}
+
+void main2() {
+  test('second thumb lifting first still types in press order', () {
+    final r = _Rig();
+    r.c.pointerDown(1, r.key('T'));
+    r.c.pointerDown(2, r.key('H'));
+    r.c.pointerUp(2, r.key('H')); // newer thumb lifts first
+    r.c.pointerUp(1, r.key('T'));
+    expect(r.host.text, 'th');
   });
 }

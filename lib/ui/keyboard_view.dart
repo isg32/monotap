@@ -13,13 +13,6 @@ class KeyboardView extends StatefulWidget {
 }
 
 class _KeyboardViewState extends State<KeyboardView> {
-  late KeyboardPainter _painter = KeyboardPainter(widget.controller);
-
-  @override
-  void didUpdateWidget(KeyboardView old) {
-    super.didUpdateWidget(old);
-    if (old.controller != widget.controller) _painter = KeyboardPainter(widget.controller);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +23,15 @@ class _KeyboardViewState extends State<KeyboardView> {
       onPointerMove: (e) => c.pointerMove(e.pointer, e.localPosition),
       onPointerUp: (e) => c.pointerUp(e.pointer, e.localPosition),
       onPointerCancel: (e) => c.pointerCancel(e.pointer),
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _painter,
-          size: Size.infinite,
-          child: const SizedBox.expand(),
+      // A new painter only when the keys change, so TalkBack labels follow the page.
+      child: ValueListenableBuilder<int>(
+        valueListenable: c.layoutVersion,
+        builder: (_, _, _) => RepaintBoundary(
+          child: CustomPaint(
+            painter: KeyboardPainter(c),
+            size: Size.infinite,
+            child: const SizedBox.expand(),
+          ),
         ),
       ),
     );

@@ -46,8 +46,11 @@ class _Text {
 void setKeyboardFontFamily(String? family) => _Text.fontFamily = family;
 
 class KeyboardPainter extends CustomPainter {
-  KeyboardPainter(this.c) : super(repaint: c);
+  KeyboardPainter(this.c)
+      : version = c.layoutVersion.value,
+        super(repaint: c);
   final KeyboardController c;
+  final int version;
   final _Text _t = _Text();
   final Paint _p = Paint();
 
@@ -249,7 +252,7 @@ class KeyboardPainter extends CustomPainter {
       if (it.icon != null) {
         _icon(canvas, it.icon!, cell.center, 24, fg);
       } else {
-        _drawText(canvas, it.label, cell.center, it.label.length > 3 ? 15 : 23, fg,
+        _drawText(canvas, it.label, cell.center, !it.isEmoji && it.label.runes.length > 3 ? 15 : 23, fg,
             maxWidth: cell.width - 4);
       }
     }
@@ -356,9 +359,14 @@ class KeyboardPainter extends CustomPainter {
     _p.color = th.fret;
     canvas.drawRRect(rr, _p);
     _icon(canvas, 'pin', Offset(m.rect.left + 28, m.pinRect.center.dy), 22, th.text);
-    _drawText(canvas, m.item.pinned ? 'Unpin' : 'Pin', Offset(m.rect.left + 64 + 20, m.pinRect.center.dy), 18, th.text);
+    void label(String t, Rect row) {
+      final tp = _t.get(t, 18, th.text);
+      tp.paint(canvas, Offset(m.rect.left + 60, row.center.dy - tp.height / 2));
+    }
+
+    label(m.item.pinned ? 'Unpin' : 'Pin', m.pinRect);
     _icon(canvas, 'trash', Offset(m.rect.left + 28, m.deleteRect.center.dy), 22, th.text);
-    _drawText(canvas, 'Delete', Offset(m.rect.left + 64 + 24, m.deleteRect.center.dy), 18, th.text);
+    label('Delete', m.deleteRect);
   }
 
   // ------------------------------------------------------------ semantics (TalkBack)
@@ -385,7 +393,7 @@ class KeyboardPainter extends CustomPainter {
       };
 
   @override
-  bool shouldRebuildSemantics(KeyboardPainter oldDelegate) => oldDelegate.c != c || oldDelegate.c.page != c.page;
+  bool shouldRebuildSemantics(KeyboardPainter oldDelegate) => oldDelegate.version != version;
 
   @override
   bool shouldRepaint(KeyboardPainter oldDelegate) => oldDelegate.c != c;

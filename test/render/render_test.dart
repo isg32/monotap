@@ -96,15 +96,37 @@ void main() {
     c.pointerDown(1, c.geom.rows[0].keys[2].rect.center);
     await shot(c, 'preview');
     c.pointerCancel(1);
-    c.pointerDown(2, c.geom.rows[3].keys[3].rect.center);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
-    await shot(c, 'popup_period');
-    c.pointerCancel(2);
-    c.showPage(KeyboardPage.emoji);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    // Hold timers run on the test clock: pump past them.
+    Future<void> hold(KeyboardController k, Offset at, String name) async {
+      k.pointerDown(7, at);
+      await tester.pump(const Duration(milliseconds: 400));
+      await shot(k, name);
+      k.pointerCancel(7);
+    }
+
+    await hold(c, c.geom.rows[3].keys[3].rect.center, 'popup_period');
+    await hold(c, c.geom.rows[0].keys[2].rect.center, 'popup_e');
+    await hold(c, c.geom.rows[3].keys[1].rect.center, 'popup_comma');
+
+    await tester.runAsync(() async {
+      c.showPage(KeyboardPage.emoji);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    });
     await shot(c, 'emoji');
-    c.showPage(KeyboardPage.clipboard);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    final idx = c.emojiList.indexWhere((e) => e.variants.isNotEmpty);
+    expect(idx, greaterThanOrEqualTo(0));
+    if (idx < 32) {
+      final at = Offset((idx % 8) * 390 / 8 + 390 / 16, c.contentTop + (idx ~/ 8) * 42.0 + 21);
+      await hold(c, at, 'emoji_skin');
+    }
+    await tester.runAsync(() async {
+      c.showPage(KeyboardPage.clipboard);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await shot(c, 'clipboard');
+    c.pointerDown(8, c.clipCardRect(1).center);
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(c, 'clipboard_hold');
+    c.pointerCancel(8);
   });
 }

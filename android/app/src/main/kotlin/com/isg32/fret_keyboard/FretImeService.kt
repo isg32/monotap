@@ -51,6 +51,8 @@ class FretImeService : InputMethodService() {
     private var deletedAt = 0L
     private var lastSpaceAt = 0L
     private var lastCaps: Boolean? = null
+    private var selStart = -1
+    private var selEnd = -1
 
     private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -68,7 +70,11 @@ class FretImeService : InputMethodService() {
 
         val e = FlutterEngine(applicationContext)
         e.dartExecutor.executeDartEntrypoint(
-            DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "keyboardMain")
+            DartExecutor.DartEntrypoint(
+                loader.findAppBundlePath(),
+                "package:fret_keyboard/keyboard/keyboard_main.dart",
+                "keyboardMain",
+            )
         )
         KeyboardHost.setUp(e.dartExecutor.binaryMessenger, host)
         flutter = KeyboardFlutter(e.dartExecutor.binaryMessenger)
@@ -128,6 +134,8 @@ class FretImeService : InputMethodService() {
         privateField = f.privateField
         lastField = f
         lastCaps = null
+        selStart = i.initialSelStart
+        selEnd = i.initialSelEnd
         deletedWord = null
         stores.expire()
         call {
@@ -149,6 +157,8 @@ class FretImeService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        selStart = newSelStart
+        selEnd = newSelEnd
         val on = capsWanted()
         if (on != lastCaps) {
             lastCaps = on
@@ -312,11 +322,12 @@ class FretImeService : InputMethodService() {
                 return
             }
             val before = ic.getTextBeforeCursor(32, 0)
-            if (before == null) {
+            // No text before the cursor (or the app will not say): send the key itself, so
+            // code boxes and recipient chips can step back.
+            if (before.isNullOrEmpty()) {
                 sendKey(KeyEvent.KEYCODE_DEL, ic)
                 return
             }
-            if (before.isEmpty()) return
             // Delete a whole character, so an emoji made of several parts goes in one press.
             val it = android.icu.text.BreakIterator.getCharacterInstance()
             val s = before.toString()
@@ -351,10 +362,47 @@ class FretImeService : InputMethodService() {
 
         override fun moveCursor(delta: Long) {
             val ic = currentInputConnection ?: return
-            val code = if (delta < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-            ic.beginBatchEdit()
-            repeat(kotlin.math.abs(delta).toInt().coerceAtMost(40)) { sendKey(code, ic) }
-            ic.endBatchEdit()
+            val steps = kotlin.math.abs(delta).toInt().coerceAtMost(40)
+            if (steps == 0) return
+            val left = delta < 0
+            val bi = android.icu.text.BreakIterator.getCharacterInstance()
+            var pos = if (selStart < 0) -1 else if (left) minOf(selStart, selEnd) else maxOf(selStart, selEnd)
+            if (pos < 0) {
+                val x = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+                pos = x?.let { if (left) minOf(it.selectionStart, it.selectionEnd) else maxOf(it.selectionStart, it.selectionEnd) } ?: return
+            }
+            val moved: Int
+            if (left) {
+                val t = ic.getTextBeforeCursor(steps * 16, 0)?.toString() ?: return
+                bi.setText(t)
+                var at = t.length
+                var n = 0
+                while (n < steps && at > 0) {
+                    val prev = bi.preceding(at)
+                    if (prev == android.icu.text.BreakIterator.DONE) { at = 0; break }
+                    at = prev
+                    n++
+                }
+                moved = -(t.length - at)
+            } else {
+                val t = ic.getTextAfterCursor(steps * 16, 0)?.toString() ?: return
+                bi.setText(t)
+                var at = 0
+                var n = 0
+                while (n < steps && at < t.length) {
+                    val next = bi.following(at)
+                    if (next == android.icu.text.BreakIterator.DONE) { at = t.length; break }
+                    at = next
+                    n++
+                }
+                moved = at
+            }
+            if (moved == 0) return
+            val np = pos + moved
+            ic.setSelection(np, np)
+            // The editor reports back later; keep our own count current for quick slides.
+            selStart = np
+            selEnd = np
         }
 
         override fun performEnter() {

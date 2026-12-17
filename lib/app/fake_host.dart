@@ -1,4 +1,3 @@
-// ignore_for_file: non_constant_identifier_names
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show BinaryMessenger;
 import 'package:characters/characters.dart';
@@ -171,5 +170,6 @@ class FakeHost extends ChangeNotifier implements KeyboardHost {
   // ignore: non_constant_identifier_names
   String get pigeonVar_messageChannelSuffix => '';
   @override
+  // ignore: non_constant_identifier_names
   BinaryMessenger? get pigeonVar_binaryMessenger => null;
 }
