@@ -35,6 +35,539 @@ Object? _extractReplyValueOrThrow(
 }
 
 
+List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty = false}) {
+  if (empty) {
+    return <Object?>[];
+  }
+  if (error == null) {
+    return <Object?>[result];
+  }
+  return <Object?>[error.code, error.message, error.details];
+}
+bool _deepEquals(Object? a, Object? b) {
+  if (identical(a, b)) {
+    return true;
+  }
+  if (a is double && b is double) {
+    if (a.isNaN && b.isNaN) {
+      return true;
+    }
+    return a == b;
+  }
+  if (a is List && b is List) {
+    return a.length == b.length &&
+        a.indexed
+            .every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (final MapEntry<Object?, Object?> entryA in a.entries) {
+      bool found = false;
+      for (final MapEntry<Object?, Object?> entryB in b.entries) {
+        if (_deepEquals(entryA.key, entryB.key)) {
+          if (_deepEquals(entryA.value, entryB.value)) {
+            found = true;
+            break;
+          } else {
+            return false;
+          }
+        }
+      }
+      if (!found) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a == b;
+}
+
+int _deepHash(Object? value) {
+  if (value is List) {
+    return Object.hashAll(value.map(_deepHash));
+  }
+  if (value is Map) {
+    int result = 0;
+    for (final MapEntry<Object?, Object?> entry in value.entries) {
+      result += (_deepHash(entry.key) * 31) ^ _deepHash(entry.value);
+    }
+    return result;
+  }
+  if (value is double && value.isNaN) {
+    // Normalize NaN to a consistent hash.
+    return 0x7FF8000000000000.hashCode;
+  }
+  if (value is double && value == 0.0) {
+    // Normalize -0.0 to 0.0 so they have the same hash code.
+    return 0.0.hashCode;
+  }
+  return value.hashCode;
+}
+
+
+enum FieldKind {
+  text,
+  email,
+  url,
+  password,
+  number,
+  phone,
+  date,
+  time,
+  dateTime;
+}
+
+enum EnterAction {
+  newline,
+  go,
+  search,
+  send,
+  next,
+  done;
+}
+
+enum ThemeChoice {
+  automatic,
+  charcoal,
+  paper,
+  black,
+  wallpaper;
+}
+
+/// What the focused text box asks for. Sent by Kotlin on every show.
+class FieldInfo {
+  FieldInfo({
+    required this.kind,
+    required this.enter,
+    required this.autoCaps,
+    required this.privateField,
+    required this.multiLine,
+  });
+
+  FieldKind kind;
+
+  EnterAction enter;
+
+  /// The app asked for capitals and the cursor is at a sentence start.
+  bool autoCaps;
+
+  /// Password, or the app asked that nothing be learned (private browsing).
+  bool privateField;
+
+  bool multiLine;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      kind,
+      enter,
+      autoCaps,
+      privateField,
+      multiLine,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static FieldInfo decode(Object result) {
+    result as List<Object?>;
+    return FieldInfo(
+      kind: result[0]! as FieldKind,
+      enter: result[1]! as EnterAction,
+      autoCaps: result[2]! as bool,
+      privateField: result[3]! as bool,
+      multiLine: result[4]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! FieldInfo || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(kind, other.kind) && _deepEquals(enter, other.enter) && _deepEquals(autoCaps, other.autoCaps) && _deepEquals(privateField, other.privateField) && _deepEquals(multiLine, other.multiLine);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'FieldInfo(kind: $kind, enter: $enter, autoCaps: $autoCaps, privateField: $privateField, multiLine: $multiLine)';
+  }
+}
+
+class Settings {
+  Settings({
+    required this.autoCaps,
+    required this.numberRow,
+    required this.numberRowPasswords,
+    required this.cornerMarks,
+    required this.doubleSpacePeriod,
+    required this.swipeDeleteWord,
+    required this.swipeDownSymbols,
+    required this.twoFingerHide,
+    required this.spaceSlide,
+    required this.vibrate,
+    required this.sound,
+    required this.preview,
+    required this.longPressMs,
+    required this.pasteChip,
+    required this.keepHistory,
+    required this.clearAutomatically,
+    required this.clearAfterMinutes,
+    required this.theme,
+    required this.heightPercent,
+  });
+
+  bool autoCaps;
+
+  bool numberRow;
+
+  bool numberRowPasswords;
+
+  bool cornerMarks;
+
+  bool doubleSpacePeriod;
+
+  bool swipeDeleteWord;
+
+  bool swipeDownSymbols;
+
+  bool twoFingerHide;
+
+  bool spaceSlide;
+
+  bool vibrate;
+
+  bool sound;
+
+  bool preview;
+
+  int longPressMs;
+
+  bool pasteChip;
+
+  bool keepHistory;
+
+  bool clearAutomatically;
+
+  int clearAfterMinutes;
+
+  ThemeChoice theme;
+
+  int heightPercent;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      autoCaps,
+      numberRow,
+      numberRowPasswords,
+      cornerMarks,
+      doubleSpacePeriod,
+      swipeDeleteWord,
+      swipeDownSymbols,
+      twoFingerHide,
+      spaceSlide,
+      vibrate,
+      sound,
+      preview,
+      longPressMs,
+      pasteChip,
+      keepHistory,
+      clearAutomatically,
+      clearAfterMinutes,
+      theme,
+      heightPercent,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static Settings decode(Object result) {
+    result as List<Object?>;
+    return Settings(
+      autoCaps: result[0]! as bool,
+      numberRow: result[1]! as bool,
+      numberRowPasswords: result[2]! as bool,
+      cornerMarks: result[3]! as bool,
+      doubleSpacePeriod: result[4]! as bool,
+      swipeDeleteWord: result[5]! as bool,
+      swipeDownSymbols: result[6]! as bool,
+      twoFingerHide: result[7]! as bool,
+      spaceSlide: result[8]! as bool,
+      vibrate: result[9]! as bool,
+      sound: result[10]! as bool,
+      preview: result[11]! as bool,
+      longPressMs: result[12]! as int,
+      pasteChip: result[13]! as bool,
+      keepHistory: result[14]! as bool,
+      clearAutomatically: result[15]! as bool,
+      clearAfterMinutes: result[16]! as int,
+      theme: result[17]! as ThemeChoice,
+      heightPercent: result[18]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! Settings || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(autoCaps, other.autoCaps) && _deepEquals(numberRow, other.numberRow) && _deepEquals(numberRowPasswords, other.numberRowPasswords) && _deepEquals(cornerMarks, other.cornerMarks) && _deepEquals(doubleSpacePeriod, other.doubleSpacePeriod) && _deepEquals(swipeDeleteWord, other.swipeDeleteWord) && _deepEquals(swipeDownSymbols, other.swipeDownSymbols) && _deepEquals(twoFingerHide, other.twoFingerHide) && _deepEquals(spaceSlide, other.spaceSlide) && _deepEquals(vibrate, other.vibrate) && _deepEquals(sound, other.sound) && _deepEquals(preview, other.preview) && _deepEquals(longPressMs, other.longPressMs) && _deepEquals(pasteChip, other.pasteChip) && _deepEquals(keepHistory, other.keepHistory) && _deepEquals(clearAutomatically, other.clearAutomatically) && _deepEquals(clearAfterMinutes, other.clearAfterMinutes) && _deepEquals(theme, other.theme) && _deepEquals(heightPercent, other.heightPercent);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'Settings(autoCaps: $autoCaps, numberRow: $numberRow, numberRowPasswords: $numberRowPasswords, cornerMarks: $cornerMarks, doubleSpacePeriod: $doubleSpacePeriod, swipeDeleteWord: $swipeDeleteWord, swipeDownSymbols: $swipeDownSymbols, twoFingerHide: $twoFingerHide, spaceSlide: $spaceSlide, vibrate: $vibrate, sound: $sound, preview: $preview, longPressMs: $longPressMs, pasteChip: $pasteChip, keepHistory: $keepHistory, clearAutomatically: $clearAutomatically, clearAfterMinutes: $clearAfterMinutes, theme: $theme, heightPercent: $heightPercent)';
+  }
+}
+
+class Environment {
+  Environment({
+    required this.isNight,
+    required this.isLandscape,
+    required this.sdkInt,
+    required this.wallpaperColors,
+  });
+
+  bool isNight;
+
+  bool isLandscape;
+
+  int sdkInt;
+
+  /// Android 12+ system tones, ARGB, in the order: key, functionKey, fret,
+  /// divider, text, hint, accent, onAccent, pressed. Empty before Android 12.
+  List<int> wallpaperColors;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      isNight,
+      isLandscape,
+      sdkInt,
+      wallpaperColors,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static Environment decode(Object result) {
+    result as List<Object?>;
+    return Environment(
+      isNight: result[0]! as bool,
+      isLandscape: result[1]! as bool,
+      sdkInt: result[2]! as int,
+      wallpaperColors: (result[3]! as List<Object?>).cast<int>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! Environment || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(isNight, other.isNight) && _deepEquals(isLandscape, other.isLandscape) && _deepEquals(sdkInt, other.sdkInt) && _deepEquals(wallpaperColors, other.wallpaperColors);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'Environment(isNight: $isNight, isLandscape: $isLandscape, sdkInt: $sdkInt, wallpaperColors: $wallpaperColors)';
+  }
+}
+
+class ClipItem {
+  ClipItem({
+    required this.id,
+    required this.text,
+    required this.pinned,
+    required this.sensitive,
+    required this.timeMs,
+  });
+
+  int id;
+
+  /// Empty for sensitive items: that text never leaves Kotlin.
+  String text;
+
+  bool pinned;
+
+  bool sensitive;
+
+  int timeMs;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      id,
+      text,
+      pinned,
+      sensitive,
+      timeMs,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ClipItem decode(Object result) {
+    result as List<Object?>;
+    return ClipItem(
+      id: result[0]! as int,
+      text: result[1]! as String,
+      pinned: result[2]! as bool,
+      sensitive: result[3]! as bool,
+      timeMs: result[4]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ClipItem || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) && _deepEquals(text, other.text) && _deepEquals(pinned, other.pinned) && _deepEquals(sensitive, other.sensitive) && _deepEquals(timeMs, other.timeMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'ClipItem(id: $id, text: $text, pinned: $pinned, sensitive: $sensitive, timeMs: $timeMs)';
+  }
+}
+
+class EmojiState {
+  EmojiState({
+    required this.recent,
+    required this.skins,
+  });
+
+  List<String> recent;
+
+  /// Base emoji -> the variant the user picked last.
+  Map<String, String> skins;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      recent,
+      skins,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static EmojiState decode(Object result) {
+    result as List<Object?>;
+    return EmojiState(
+      recent: (result[0]! as List<Object?>).cast<String>(),
+      skins: (result[1]! as Map<Object?, Object?>).cast<String, String>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! EmojiState || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(recent, other.recent) && _deepEquals(skins, other.skins);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'EmojiState(recent: $recent, skins: $skins)';
+  }
+}
+
+class SetupStatus {
+  SetupStatus({
+    required this.enabled,
+    required this.selected,
+  });
+
+  bool enabled;
+
+  bool selected;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      enabled,
+      selected,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static SetupStatus decode(Object result) {
+    result as List<Object?>;
+    return SetupStatus(
+      enabled: result[0]! as bool,
+      selected: result[1]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SetupStatus || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(enabled, other.enabled) && _deepEquals(selected, other.selected);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'SetupStatus(enabled: $enabled, selected: $selected)';
+  }
+}
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -43,6 +576,33 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
+    }    else if (value is FieldKind) {
+      buffer.putUint8(129);
+      writeValue(buffer, value.index);
+    }    else if (value is EnterAction) {
+      buffer.putUint8(130);
+      writeValue(buffer, value.index);
+    }    else if (value is ThemeChoice) {
+      buffer.putUint8(131);
+      writeValue(buffer, value.index);
+    }    else if (value is FieldInfo) {
+      buffer.putUint8(132);
+      writeValue(buffer, value.encode());
+    }    else if (value is Settings) {
+      buffer.putUint8(133);
+      writeValue(buffer, value.encode());
+    }    else if (value is Environment) {
+      buffer.putUint8(134);
+      writeValue(buffer, value.encode());
+    }    else if (value is ClipItem) {
+      buffer.putUint8(135);
+      writeValue(buffer, value.encode());
+    }    else if (value is EmojiState) {
+      buffer.putUint8(136);
+      writeValue(buffer, value.encode());
+    }    else if (value is SetupStatus) {
+      buffer.putUint8(137);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -51,13 +611,33 @@ class _PigeonCodec extends StandardMessageCodec {
   @override
   Object? readValueOfType(int type, ReadBuffer buffer) {
     switch (type) {
+      case 129:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : FieldKind.values[value];
+      case 130:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : EnterAction.values[value];
+      case 131:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : ThemeChoice.values[value];
+      case 132:
+        return FieldInfo.decode(readValue(buffer)!);
+      case 133:
+        return Settings.decode(readValue(buffer)!);
+      case 134:
+        return Environment.decode(readValue(buffer)!);
+      case 135:
+        return ClipItem.decode(readValue(buffer)!);
+      case 136:
+        return EmojiState.decode(readValue(buffer)!);
+      case 137:
+        return SetupStatus.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
   }
 }
 
-/// Flutter -> Kotlin. Step 1 only needs to insert text.
 class KeyboardHost {
   /// Constructor for [KeyboardHost]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -75,14 +655,777 @@ class KeyboardHost {
   final String pigeonVar_messageChannelSuffix;
 
 
-  Future<void> insertText(String text) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.insertText$pigeonVar_messageChannelSuffix';
+  Future<FieldInfo> getFieldInfo() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getFieldInfo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as FieldInfo;
+  }
+
+  Future<Settings> getSettings() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Settings;
+  }
+
+  Future<Environment> getEnvironment() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getEnvironment$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Environment;
+  }
+
+  Future<void> commitText(String text) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.commitText$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[text]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Space, with the double-space full stop when enabled. Kotlin decides.
+  Future<void> typeSpace() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.typeSpace$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> deleteBackward() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteBackward$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> deleteWord() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteWord$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Brings back the word the last swipe removed, if it was under 4 s ago.
+  Future<bool> restoreWord() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.restoreWord$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
+  }
+
+  Future<void> moveCursor(int delta) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.moveCursor$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[delta]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> performEnter() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.performEnter$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> hideKeyboard() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.hideKeyboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> keyFeedback() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.keyFeedback$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setHeightDp(double dp) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.setHeightDp$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[dp]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> openSettings() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.openSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Text the phone clipboard holds now. For password-manager pastes only.
+  Future<void> pasteSystemClipboard() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteSystemClipboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<String?> getChip() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getChip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as String?;
+  }
+
+  Future<void> pasteChip() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteChip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<List<ClipItem>> getClipboard() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getClipboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<ClipItem>();
+  }
+
+  Future<void> pasteClip(int id) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteClip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setPinned(int id, bool pinned) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.setPinned$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id, pinned]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> deleteClip(int id) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteClip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> clearUnpinned() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.clearUnpinned$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Restores the last delete or clear, if it was under 5 s ago.
+  Future<void> undoClipboard() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.undoClipboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<List<bool>> emojiSupported(List<String> emoji) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.emojiSupported$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[emoji]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<bool>();
+  }
+
+  Future<EmojiState> getEmojiState() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getEmojiState$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as EmojiState;
+  }
+
+  Future<void> addRecentEmoji(String emoji) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.addRecentEmoji$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[emoji]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setSkin(String base, String variant) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.setSkin$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[base, variant]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+}
+
+abstract class KeyboardFlutter {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  void onStartInput(FieldInfo info);
+
+  void onFinishInput();
+
+  void onAutoCaps(bool on);
+
+  void onChipChanged(String? text);
+
+  void onClipboardChanged();
+
+  void onSettingsChanged(Settings settings);
+
+  void onEnvironmentChanged(Environment env);
+
+  static void setUp(KeyboardFlutter? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) 
+{
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onStartInput$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final FieldInfo arg_info = args[0]! as FieldInfo;
+          try {
+            api.onStartInput(arg_info);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onFinishInput$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onFinishInput();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onAutoCaps$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final bool arg_on = args[0]! as bool;
+          try {
+            api.onAutoCaps(arg_on);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onChipChanged$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String? arg_text = args[0] as String?;
+          try {
+            api.onChipChanged(arg_text);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onClipboardChanged$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onClipboardChanged();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onSettingsChanged$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final Settings arg_settings = args[0]! as Settings;
+          try {
+            api.onSettingsChanged(arg_settings);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onEnvironmentChanged$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final Environment arg_env = args[0]! as Environment;
+          try {
+            api.onEnvironmentChanged(arg_env);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+  }
+}
+
+class AppHost {
+  /// Constructor for [AppHost]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  AppHost({
+      BinaryMessenger? binaryMessenger, 
+      String messageChannelSuffix = '', 
+      })
+      : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+
+  Future<Settings> getSettings() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.getSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Settings;
+  }
+
+  Future<void> saveSettings(Settings settings) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.saveSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[settings]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<Environment> getEnvironment() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.getEnvironment$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Environment;
+  }
+
+  Future<SetupStatus> getSetupStatus() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.getSetupStatus$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as SetupStatus;
+  }
+
+  Future<void> openImeSettings() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.openImeSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> showImePicker() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.showImePicker$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> clearClipboardHistory() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.clearClipboardHistory$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,

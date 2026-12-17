@@ -44,6 +44,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // Pigeon's generated Kotlin uses coroutines for calls into Flutter.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
+
 flutter {
     source = "../.."
 }

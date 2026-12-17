@@ -1,72 +1,78 @@
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 
 import '../bridge/keyboard_api.g.dart';
+import '../core/controller.dart';
+import '../ui/keyboard_view.dart';
 
 /// Entry point run by the Kotlin InputMethodService's engine.
 @pragma('vm:entry-point')
-void keyboardMain() {
+Future<void> keyboardMain() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _Step1Keyboard());
+  final host = KeyboardHost();
+  final receiver = _Receiver();
+  KeyboardFlutter.setUp(receiver); // first, so no push from Kotlin is missed
+  final field = await host.getFieldInfo();
+  final settings = await host.getSettings();
+  final env = await host.getEnvironment();
+  final controller = KeyboardController(
+    host: host,
+    field: receiver.field ?? field,
+    settings: receiver.settings ?? settings,
+    env: receiver.env ?? env,
+    loadEmojiJson: () => rootBundle.loadString('assets/emoji/emoji.json'),
+  );
+  receiver.attach(controller);
+  final chip = await host.getChip();
+  controller.updateChip(receiver.chipSet ? receiver.chip : chip);
+  runApp(Directionality(
+    textDirection: TextDirection.ltr,
+    child: KeyboardView(controller: controller),
+  ));
 }
 
-class _Step1Keyboard extends StatelessWidget {
-  const _Step1Keyboard();
+/// Kotlin pushes can arrive before the controller exists; the latest are kept.
+class _Receiver implements KeyboardFlutter {
+  KeyboardController? _c;
+  FieldInfo? field;
+  Settings? settings;
+  Environment? env;
+  String? chip;
+  bool chipSet = false;
+
+  void attach(KeyboardController c) => _c = c;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.ltr,
-        child: ColoredBox(
-          color: const Color(0xFF222527),
-          child: Center(child: _AKey(host: KeyboardHost())),
-        ),
-      );
-}
-
-/// One key, drawn with raw pointer events (one pointer, one tracked finger).
-class _AKey extends StatefulWidget {
-  const _AKey({required this.host});
-  final KeyboardHost host;
+  void onStartInput(FieldInfo info) {
+    field = info;
+    _c?.startInput(info);
+  }
 
   @override
-  State<_AKey> createState() => _AKeyState();
-}
-
-class _AKeyState extends State<_AKey> {
-  int? _pointer;
-  bool _down = false;
+  void onFinishInput() => _c?.finishInput();
 
   @override
-  Widget build(BuildContext context) => Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (e) {
-          if (_pointer != null) return;
-          _pointer = e.pointer;
-          setState(() => _down = true);
-        },
-        onPointerUp: (e) {
-          if (e.pointer != _pointer) return;
-          _pointer = null;
-          setState(() => _down = false);
-          widget.host.insertText('a'); // typed on lift, as in the spec
-        },
-        onPointerCancel: (e) {
-          if (e.pointer != _pointer) return;
-          _pointer = null;
-          setState(() => _down = false);
-        },
-        child: Container(
-          width: 120,
-          height: 54,
-          alignment: Alignment.center,
-          color: _down ? const Color(0xFF3A4044) : const Color(0xFF222527),
-          child: const Text(
-            'A',
-            style: TextStyle(
-              color: Color(0xFFFFFFFF),
-              fontSize: 27,
-              decoration: TextDecoration.none,
-            ),
-          ),
-        ),
-      );
+  void onAutoCaps(bool on) => _c?.autoCaps(on);
+
+  @override
+  void onChipChanged(String? text) {
+    chip = text;
+    chipSet = true;
+    _c?.updateChip(text);
+  }
+
+  @override
+  void onClipboardChanged() => _c?.clipboardChanged();
+
+  @override
+  void onSettingsChanged(Settings s) {
+    settings = s;
+    _c?.updateSettings(s);
+  }
+
+  @override
+  void onEnvironmentChanged(Environment e) {
+    env = e;
+    _c?.updateEnvironment(e);
+  }
 }

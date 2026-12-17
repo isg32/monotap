@@ -11,7 +11,16 @@ import io.flutter.plugin.common.MessageCodec
 import io.flutter.plugin.common.StandardMessageCodec
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 private object KeyboardApiPigeonUtils {
+
+  fun createConnectionError(channelName: String): FlutterError {
+    return FlutterError("channel-error",  "Unable to establish connection on channel: '$channelName'.", "")  }
 
   fun wrapResult(result: Any?): List<Any?> {
     return listOf(result)
@@ -32,6 +41,150 @@ private object KeyboardApiPigeonUtils {
       )
     }
   }
+  fun doubleEquals(a: Double, b: Double): Boolean {
+    // Normalize -0.0 to 0.0 and handle NaN equality.
+    return (if (a == 0.0) 0.0 else a) == (if (b == 0.0) 0.0 else b) || (a.isNaN() && b.isNaN())
+  }
+
+  fun floatEquals(a: Float, b: Float): Boolean {
+    // Normalize -0.0 to 0.0 and handle NaN equality.
+    return (if (a == 0.0f) 0.0f else a) == (if (b == 0.0f) 0.0f else b) || (a.isNaN() && b.isNaN())
+  }
+
+  fun doubleHash(d: Double): Int {
+    // Normalize -0.0 to 0.0 and handle NaN to ensure consistent hash codes.
+    val normalized = if (d == 0.0) 0.0 else d
+    val bits = java.lang.Double.doubleToLongBits(normalized)
+    return (bits xor (bits ushr 32)).toInt()
+  }
+
+  fun floatHash(f: Float): Int {
+    // Normalize -0.0 to 0.0 and handle NaN to ensure consistent hash codes.
+    val normalized = if (f == 0.0f) 0.0f else f
+    return java.lang.Float.floatToIntBits(normalized)
+  }
+
+  fun deepEquals(a: Any?, b: Any?): Boolean {
+    if (a === b) {
+      return true
+    }
+    if (a == null || b == null) {
+      return false
+    }
+    if (a is ByteArray && b is ByteArray) {
+      return a.contentEquals(b)
+    }
+    if (a is IntArray && b is IntArray) {
+      return a.contentEquals(b)
+    }
+    if (a is LongArray && b is LongArray) {
+      return a.contentEquals(b)
+    }
+    if (a is DoubleArray && b is DoubleArray) {
+      if (a.size != b.size) return false
+      for (i in a.indices) {
+        if (!doubleEquals(a[i], b[i])) return false
+      }
+      return true
+    }
+    if (a is FloatArray && b is FloatArray) {
+      if (a.size != b.size) return false
+      for (i in a.indices) {
+        if (!floatEquals(a[i], b[i])) return false
+      }
+      return true
+    }
+    if (a is Array<*> && b is Array<*>) {
+      if (a.size != b.size) return false
+      for (i in a.indices) {
+        if (!deepEquals(a[i], b[i])) return false
+      }
+      return true
+    }
+    if (a is List<*> && b is List<*>) {
+      if (a.size != b.size) return false
+      val iterA = a.iterator()
+      val iterB = b.iterator()
+      while (iterA.hasNext() && iterB.hasNext()) {
+        if (!deepEquals(iterA.next(), iterB.next())) return false
+      }
+      return true
+    }
+    if (a is Map<*, *> && b is Map<*, *>) {
+      if (a.size != b.size) return false
+      for (entry in a) {
+        val key = entry.key
+        var found = false
+        for (bEntry in b) {
+          if (deepEquals(key, bEntry.key)) {
+            if (deepEquals(entry.value, bEntry.value)) {
+              found = true
+              break
+            } else {
+              return false
+            }
+          }
+        }
+        if (!found) return false
+      }
+      return true
+    }
+    if (a is Double && b is Double) {
+      return doubleEquals(a, b)
+    }
+    if (a is Float && b is Float) {
+      return floatEquals(a, b)
+    }
+    return a == b
+  }
+
+  fun deepHash(value: Any?): Int {
+    return when (value) {
+      null -> 0
+      is ByteArray -> value.contentHashCode()
+      is IntArray -> value.contentHashCode()
+      is LongArray -> value.contentHashCode()
+      is DoubleArray -> {
+        var result = 1
+        for (item in value) {
+          result = 31 * result + doubleHash(item)
+        }
+        result
+      }
+      is FloatArray -> {
+        var result = 1
+        for (item in value) {
+          result = 31 * result + floatHash(item)
+        }
+        result
+      }
+      is Array<*> -> {
+        var result = 1
+        for (item in value) {
+          result = 31 * result + deepHash(item)
+        }
+        result
+      }
+      is List<*> -> {
+        var result = 1
+        for (item in value) {
+          result = 31 * result + deepHash(item)
+        }
+        result
+      }
+      is Map<*, *> -> {
+        var result = 0
+        for (entry in value) {
+          result += ((deepHash(entry.key) * 31) xor deepHash(entry.value))
+        }
+        result
+      }
+      is Double -> doubleHash(value)
+      is Float -> floatHash(value)
+      else -> value.hashCode()
+    }
+  }
+
 }
 
 /**
@@ -45,22 +198,544 @@ class FlutterError (
   override val message: String? = null,
   val details: Any? = null
 ) : RuntimeException()
-private open class KeyboardApiPigeonCodec : StandardMessageCodec() {
-  override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
-    return     super.readValueOfType(type, buffer)
+
+enum class FieldKind(val raw: Int) {
+  TEXT(0),
+  EMAIL(1),
+  URL(2),
+  PASSWORD(3),
+  NUMBER(4),
+  PHONE(5),
+  DATE(6),
+  TIME(7),
+  DATE_TIME(8);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): FieldKind? {
+      return pigeonValues.getOrNull(raw)
+    }
   }
-  override fun writeValue(stream: ByteArrayOutputStream, value: Any?)   {
-    super.writeValue(stream, value)
+}
+
+enum class EnterAction(val raw: Int) {
+  NEWLINE(0),
+  GO(1),
+  SEARCH(2),
+  SEND(3),
+  NEXT(4),
+  DONE(5);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): EnterAction? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
+enum class ThemeChoice(val raw: Int) {
+  AUTOMATIC(0),
+  CHARCOAL(1),
+  PAPER(2),
+  BLACK(3),
+  WALLPAPER(4);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): ThemeChoice? {
+      return pigeonValues.getOrNull(raw)
+    }
   }
 }
 
 /**
- * Flutter -> Kotlin. Step 1 only needs to insert text.
+ * What the focused text box asks for. Sent by Kotlin on every show.
  *
- * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ * Generated class from Pigeon that represents data sent in messages.
  */
+data class FieldInfo (
+  val kind: FieldKind,
+  val enter: EnterAction,
+  /** The app asked for capitals and the cursor is at a sentence start. */
+  val autoCaps: Boolean,
+  /** Password, or the app asked that nothing be learned (private browsing). */
+  val privateField: Boolean,
+  val multiLine: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): FieldInfo {
+      val kind = pigeonVar_list[0] as FieldKind
+      val enter = pigeonVar_list[1] as EnterAction
+      val autoCaps = pigeonVar_list[2] as Boolean
+      val privateField = pigeonVar_list[3] as Boolean
+      val multiLine = pigeonVar_list[4] as Boolean
+      return FieldInfo(kind, enter, autoCaps, privateField, multiLine)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      kind,
+      enter,
+      autoCaps,
+      privateField,
+      multiLine,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as FieldInfo
+    return KeyboardApiPigeonUtils.deepEquals(this.kind, other.kind) && KeyboardApiPigeonUtils.deepEquals(this.enter, other.enter) && KeyboardApiPigeonUtils.deepEquals(this.autoCaps, other.autoCaps) && KeyboardApiPigeonUtils.deepEquals(this.privateField, other.privateField) && KeyboardApiPigeonUtils.deepEquals(this.multiLine, other.multiLine)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.kind)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.enter)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.autoCaps)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.privateField)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.multiLine)
+    return result
+  }
+  override fun toString(): String {
+    return "FieldInfo(kind=$kind, enter=$enter, autoCaps=$autoCaps, privateField=$privateField, multiLine=$multiLine)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class Settings (
+  val autoCaps: Boolean,
+  val numberRow: Boolean,
+  val numberRowPasswords: Boolean,
+  val cornerMarks: Boolean,
+  val doubleSpacePeriod: Boolean,
+  val swipeDeleteWord: Boolean,
+  val swipeDownSymbols: Boolean,
+  val twoFingerHide: Boolean,
+  val spaceSlide: Boolean,
+  val vibrate: Boolean,
+  val sound: Boolean,
+  val preview: Boolean,
+  val longPressMs: Long,
+  val pasteChip: Boolean,
+  val keepHistory: Boolean,
+  val clearAutomatically: Boolean,
+  val clearAfterMinutes: Long,
+  val theme: ThemeChoice,
+  val heightPercent: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): Settings {
+      val autoCaps = pigeonVar_list[0] as Boolean
+      val numberRow = pigeonVar_list[1] as Boolean
+      val numberRowPasswords = pigeonVar_list[2] as Boolean
+      val cornerMarks = pigeonVar_list[3] as Boolean
+      val doubleSpacePeriod = pigeonVar_list[4] as Boolean
+      val swipeDeleteWord = pigeonVar_list[5] as Boolean
+      val swipeDownSymbols = pigeonVar_list[6] as Boolean
+      val twoFingerHide = pigeonVar_list[7] as Boolean
+      val spaceSlide = pigeonVar_list[8] as Boolean
+      val vibrate = pigeonVar_list[9] as Boolean
+      val sound = pigeonVar_list[10] as Boolean
+      val preview = pigeonVar_list[11] as Boolean
+      val longPressMs = pigeonVar_list[12] as Long
+      val pasteChip = pigeonVar_list[13] as Boolean
+      val keepHistory = pigeonVar_list[14] as Boolean
+      val clearAutomatically = pigeonVar_list[15] as Boolean
+      val clearAfterMinutes = pigeonVar_list[16] as Long
+      val theme = pigeonVar_list[17] as ThemeChoice
+      val heightPercent = pigeonVar_list[18] as Long
+      return Settings(autoCaps, numberRow, numberRowPasswords, cornerMarks, doubleSpacePeriod, swipeDeleteWord, swipeDownSymbols, twoFingerHide, spaceSlide, vibrate, sound, preview, longPressMs, pasteChip, keepHistory, clearAutomatically, clearAfterMinutes, theme, heightPercent)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      autoCaps,
+      numberRow,
+      numberRowPasswords,
+      cornerMarks,
+      doubleSpacePeriod,
+      swipeDeleteWord,
+      swipeDownSymbols,
+      twoFingerHide,
+      spaceSlide,
+      vibrate,
+      sound,
+      preview,
+      longPressMs,
+      pasteChip,
+      keepHistory,
+      clearAutomatically,
+      clearAfterMinutes,
+      theme,
+      heightPercent,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as Settings
+    return KeyboardApiPigeonUtils.deepEquals(this.autoCaps, other.autoCaps) && KeyboardApiPigeonUtils.deepEquals(this.numberRow, other.numberRow) && KeyboardApiPigeonUtils.deepEquals(this.numberRowPasswords, other.numberRowPasswords) && KeyboardApiPigeonUtils.deepEquals(this.cornerMarks, other.cornerMarks) && KeyboardApiPigeonUtils.deepEquals(this.doubleSpacePeriod, other.doubleSpacePeriod) && KeyboardApiPigeonUtils.deepEquals(this.swipeDeleteWord, other.swipeDeleteWord) && KeyboardApiPigeonUtils.deepEquals(this.swipeDownSymbols, other.swipeDownSymbols) && KeyboardApiPigeonUtils.deepEquals(this.twoFingerHide, other.twoFingerHide) && KeyboardApiPigeonUtils.deepEquals(this.spaceSlide, other.spaceSlide) && KeyboardApiPigeonUtils.deepEquals(this.vibrate, other.vibrate) && KeyboardApiPigeonUtils.deepEquals(this.sound, other.sound) && KeyboardApiPigeonUtils.deepEquals(this.preview, other.preview) && KeyboardApiPigeonUtils.deepEquals(this.longPressMs, other.longPressMs) && KeyboardApiPigeonUtils.deepEquals(this.pasteChip, other.pasteChip) && KeyboardApiPigeonUtils.deepEquals(this.keepHistory, other.keepHistory) && KeyboardApiPigeonUtils.deepEquals(this.clearAutomatically, other.clearAutomatically) && KeyboardApiPigeonUtils.deepEquals(this.clearAfterMinutes, other.clearAfterMinutes) && KeyboardApiPigeonUtils.deepEquals(this.theme, other.theme) && KeyboardApiPigeonUtils.deepEquals(this.heightPercent, other.heightPercent)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.autoCaps)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.numberRow)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.numberRowPasswords)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.cornerMarks)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.doubleSpacePeriod)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.swipeDeleteWord)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.swipeDownSymbols)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.twoFingerHide)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.spaceSlide)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.vibrate)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.sound)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.preview)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.longPressMs)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.pasteChip)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.keepHistory)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.clearAutomatically)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.clearAfterMinutes)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.theme)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.heightPercent)
+    return result
+  }
+  override fun toString(): String {
+    return "Settings(autoCaps=$autoCaps, numberRow=$numberRow, numberRowPasswords=$numberRowPasswords, cornerMarks=$cornerMarks, doubleSpacePeriod=$doubleSpacePeriod, swipeDeleteWord=$swipeDeleteWord, swipeDownSymbols=$swipeDownSymbols, twoFingerHide=$twoFingerHide, spaceSlide=$spaceSlide, vibrate=$vibrate, sound=$sound, preview=$preview, longPressMs=$longPressMs, pasteChip=$pasteChip, keepHistory=$keepHistory, clearAutomatically=$clearAutomatically, clearAfterMinutes=$clearAfterMinutes, theme=$theme, heightPercent=$heightPercent)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class Environment (
+  val isNight: Boolean,
+  val isLandscape: Boolean,
+  val sdkInt: Long,
+  /**
+   * Android 12+ system tones, ARGB, in the order: key, functionKey, fret,
+   * divider, text, hint, accent, onAccent, pressed. Empty before Android 12.
+   */
+  val wallpaperColors: List<Long>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): Environment {
+      val isNight = pigeonVar_list[0] as Boolean
+      val isLandscape = pigeonVar_list[1] as Boolean
+      val sdkInt = pigeonVar_list[2] as Long
+      val wallpaperColors = pigeonVar_list[3] as List<Long>
+      return Environment(isNight, isLandscape, sdkInt, wallpaperColors)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      isNight,
+      isLandscape,
+      sdkInt,
+      wallpaperColors,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as Environment
+    return KeyboardApiPigeonUtils.deepEquals(this.isNight, other.isNight) && KeyboardApiPigeonUtils.deepEquals(this.isLandscape, other.isLandscape) && KeyboardApiPigeonUtils.deepEquals(this.sdkInt, other.sdkInt) && KeyboardApiPigeonUtils.deepEquals(this.wallpaperColors, other.wallpaperColors)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.isNight)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.isLandscape)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.sdkInt)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.wallpaperColors)
+    return result
+  }
+  override fun toString(): String {
+    return "Environment(isNight=$isNight, isLandscape=$isLandscape, sdkInt=$sdkInt, wallpaperColors=$wallpaperColors)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class ClipItem (
+  val id: Long,
+  /** Empty for sensitive items: that text never leaves Kotlin. */
+  val text: String,
+  val pinned: Boolean,
+  val sensitive: Boolean,
+  val timeMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): ClipItem {
+      val id = pigeonVar_list[0] as Long
+      val text = pigeonVar_list[1] as String
+      val pinned = pigeonVar_list[2] as Boolean
+      val sensitive = pigeonVar_list[3] as Boolean
+      val timeMs = pigeonVar_list[4] as Long
+      return ClipItem(id, text, pinned, sensitive, timeMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      id,
+      text,
+      pinned,
+      sensitive,
+      timeMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as ClipItem
+    return KeyboardApiPigeonUtils.deepEquals(this.id, other.id) && KeyboardApiPigeonUtils.deepEquals(this.text, other.text) && KeyboardApiPigeonUtils.deepEquals(this.pinned, other.pinned) && KeyboardApiPigeonUtils.deepEquals(this.sensitive, other.sensitive) && KeyboardApiPigeonUtils.deepEquals(this.timeMs, other.timeMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.id)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.text)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.pinned)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.sensitive)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.timeMs)
+    return result
+  }
+  override fun toString(): String {
+    return "ClipItem(id=$id, text=$text, pinned=$pinned, sensitive=$sensitive, timeMs=$timeMs)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class EmojiState (
+  val recent: List<String>,
+  /** Base emoji -> the variant the user picked last. */
+  val skins: Map<String, String>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): EmojiState {
+      val recent = pigeonVar_list[0] as List<String>
+      val skins = pigeonVar_list[1] as Map<String, String>
+      return EmojiState(recent, skins)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      recent,
+      skins,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as EmojiState
+    return KeyboardApiPigeonUtils.deepEquals(this.recent, other.recent) && KeyboardApiPigeonUtils.deepEquals(this.skins, other.skins)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.recent)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.skins)
+    return result
+  }
+  override fun toString(): String {
+    return "EmojiState(recent=$recent, skins=$skins)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class SetupStatus (
+  val enabled: Boolean,
+  val selected: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): SetupStatus {
+      val enabled = pigeonVar_list[0] as Boolean
+      val selected = pigeonVar_list[1] as Boolean
+      return SetupStatus(enabled, selected)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      enabled,
+      selected,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as SetupStatus
+    return KeyboardApiPigeonUtils.deepEquals(this.enabled, other.enabled) && KeyboardApiPigeonUtils.deepEquals(this.selected, other.selected)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.enabled)
+    result = 31 * result + KeyboardApiPigeonUtils.deepHash(this.selected)
+    return result
+  }
+  override fun toString(): String {
+    return "SetupStatus(enabled=$enabled, selected=$selected)"
+  }
+}
+private open class KeyboardApiPigeonCodec : StandardMessageCodec() {
+  override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
+    return when (type) {
+      129.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          FieldKind.ofRaw(it.toInt())
+        }
+      }
+      130.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          EnterAction.ofRaw(it.toInt())
+        }
+      }
+      131.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          ThemeChoice.ofRaw(it.toInt())
+        }
+      }
+      132.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          FieldInfo.fromList(it)
+        }
+      }
+      133.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          Settings.fromList(it)
+        }
+      }
+      134.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          Environment.fromList(it)
+        }
+      }
+      135.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          ClipItem.fromList(it)
+        }
+      }
+      136.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          EmojiState.fromList(it)
+        }
+      }
+      137.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          SetupStatus.fromList(it)
+        }
+      }
+      else -> super.readValueOfType(type, buffer)
+    }
+  }
+  override fun writeValue(stream: ByteArrayOutputStream, value: Any?)   {
+    when (value) {
+      is FieldKind -> {
+        stream.write(129)
+        writeValue(stream, value.raw.toLong())
+      }
+      is EnterAction -> {
+        stream.write(130)
+        writeValue(stream, value.raw.toLong())
+      }
+      is ThemeChoice -> {
+        stream.write(131)
+        writeValue(stream, value.raw.toLong())
+      }
+      is FieldInfo -> {
+        stream.write(132)
+        writeValue(stream, value.toList())
+      }
+      is Settings -> {
+        stream.write(133)
+        writeValue(stream, value.toList())
+      }
+      is Environment -> {
+        stream.write(134)
+        writeValue(stream, value.toList())
+      }
+      is ClipItem -> {
+        stream.write(135)
+        writeValue(stream, value.toList())
+      }
+      is EmojiState -> {
+        stream.write(136)
+        writeValue(stream, value.toList())
+      }
+      is SetupStatus -> {
+        stream.write(137)
+        writeValue(stream, value.toList())
+      }
+      else -> super.writeValue(stream, value)
+    }
+  }
+}
+
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface KeyboardHost {
-  fun insertText(text: String)
+  fun getFieldInfo(): FieldInfo
+  fun getSettings(): Settings
+  fun getEnvironment(): Environment
+  fun commitText(text: String)
+  /** Space, with the double-space full stop when enabled. Kotlin decides. */
+  fun typeSpace()
+  fun deleteBackward()
+  fun deleteWord()
+  /** Brings back the word the last swipe removed, if it was under 4 s ago. */
+  fun restoreWord(): Boolean
+  fun moveCursor(delta: Long)
+  fun performEnter()
+  fun hideKeyboard()
+  fun keyFeedback()
+  fun setHeightDp(dp: Double)
+  fun openSettings()
+  /** Text the phone clipboard holds now. For password-manager pastes only. */
+  fun pasteSystemClipboard()
+  fun getChip(): String?
+  fun pasteChip()
+  fun getClipboard(): List<ClipItem>
+  fun pasteClip(id: Long)
+  fun setPinned(id: Long, pinned: Boolean)
+  fun deleteClip(id: Long)
+  fun clearUnpinned()
+  /** Restores the last delete or clear, if it was under 5 s ago. */
+  fun undoClipboard()
+  fun emojiSupported(emoji: List<String>): List<Boolean>
+  fun getEmojiState(): EmojiState
+  fun addRecentEmoji(emoji: String)
+  fun setSkin(base: String, variant: String)
 
   companion object {
     /** The codec used by KeyboardHost. */
@@ -72,13 +747,714 @@ interface KeyboardHost {
     fun setUp(binaryMessenger: BinaryMessenger, api: KeyboardHost?, messageChannelSuffix: String = "") {
       val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.insertText$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.getFieldInfo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getFieldInfo())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.getSettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getSettings())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.getEnvironment$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getEnvironment())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.commitText$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val textArg = args[0] as String
             val wrapped: List<Any?> = try {
-              api.insertText(textArg)
+              api.commitText(textArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.typeSpace$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.typeSpace()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteBackward$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.deleteBackward()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteWord$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.deleteWord()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.restoreWord$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.restoreWord())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.moveCursor$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val deltaArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.moveCursor(deltaArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.performEnter$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.performEnter()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.hideKeyboard$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.hideKeyboard()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.keyFeedback$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.keyFeedback()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.setHeightDp$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val dpArg = args[0] as Double
+            val wrapped: List<Any?> = try {
+              api.setHeightDp(dpArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.openSettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.openSettings()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteSystemClipboard$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.pasteSystemClipboard()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.getChip$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getChip())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteChip$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.pasteChip()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.getClipboard$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getClipboard())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteClip$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val idArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.pasteClip(idArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.setPinned$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val idArg = args[0] as Long
+            val pinnedArg = args[1] as Boolean
+            val wrapped: List<Any?> = try {
+              api.setPinned(idArg, pinnedArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteClip$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val idArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.deleteClip(idArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.clearUnpinned$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.clearUnpinned()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.undoClipboard$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.undoClipboard()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.emojiSupported$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val emojiArg = args[0] as List<String>
+            val wrapped: List<Any?> = try {
+              listOf(api.emojiSupported(emojiArg))
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.getEmojiState$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getEmojiState())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.addRecentEmoji$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val emojiArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              api.addRecentEmoji(emojiArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.setSkin$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val baseArg = args[0] as String
+            val variantArg = args[1] as String
+            val wrapped: List<Any?> = try {
+              api.setSkin(baseArg, variantArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class KeyboardFlutter(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by KeyboardFlutter. */
+    val codec: MessageCodec<Any?> by lazy {
+      KeyboardApiPigeonCodec()
+    }
+  }
+  suspend fun onStartInput(infoArg: FieldInfo)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onStartInput$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(infoArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(KeyboardApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  suspend fun onFinishInput()
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onFinishInput$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(null) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(KeyboardApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  suspend fun onAutoCaps(onArg: Boolean)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onAutoCaps$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(onArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(KeyboardApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  suspend fun onChipChanged(textArg: String?)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onChipChanged$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(textArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(KeyboardApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  suspend fun onClipboardChanged()
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onClipboardChanged$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(null) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(KeyboardApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  suspend fun onSettingsChanged(settingsArg: Settings)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onSettingsChanged$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(settingsArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(KeyboardApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  suspend fun onEnvironmentChanged(envArg: Environment)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onEnvironmentChanged$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(envArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(KeyboardApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface AppHost {
+  fun getSettings(): Settings
+  fun saveSettings(settings: Settings)
+  fun getEnvironment(): Environment
+  fun getSetupStatus(): SetupStatus
+  fun openImeSettings()
+  fun showImePicker()
+  fun clearClipboardHistory()
+
+  companion object {
+    /** The codec used by AppHost. */
+    val codec: MessageCodec<Any?> by lazy {
+      KeyboardApiPigeonCodec()
+    }
+    /** Sets up an instance of `AppHost` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: AppHost?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.AppHost.getSettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getSettings())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.AppHost.saveSettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val settingsArg = args[0] as Settings
+            val wrapped: List<Any?> = try {
+              api.saveSettings(settingsArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.AppHost.getEnvironment$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getEnvironment())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.AppHost.getSetupStatus$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.getSetupStatus())
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.AppHost.openImeSettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.openImeSettings()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.AppHost.showImePicker$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.showImePicker()
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.AppHost.clearClipboardHistory$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.clearClipboardHistory()
               listOf(null)
             } catch (exception: Throwable) {
               KeyboardApiPigeonUtils.wrapError(exception)
