@@ -20,6 +20,11 @@ on:
   push:
     branches:
       - main
+    # Docs and pictures don't make a release (the version would not have gone up).
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'design/icon/**'
 
 permissions:
   contents: write
