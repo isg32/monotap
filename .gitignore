@@ -47,3 +47,7 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 test/render/out/
+
+# Release signing secrets (see .env.example)
+.env
+*.jks

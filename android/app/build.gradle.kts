@@ -4,6 +4,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing: set by build_signed.sh (from .env) or by CI, never committed.
+// Without them, release builds use the debug key, so `flutter build apk --release`
+// still works with no setup (but such a build can't update a properly signed one).
+val releaseStoreFile = System.getenv("MONOTAP_KEYSTORE_FILE")?.let { file(it) }
+val releaseStorePassword = System.getenv("MONOTAP_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+val releaseKeyPassword =
+    System.getenv("MONOTAP_KEY_PASSWORD")?.takeIf { it.isNotEmpty() } ?: releaseStorePassword
+val releaseKeyAlias = System.getenv("MONOTAP_KEY_ALIAS")?.takeIf { it.isNotEmpty() } ?: "upload"
+val canSignRelease = releaseStorePassword != null && releaseStoreFile?.exists() == true
+
 android {
     namespace = "com.isg32.monotap"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +39,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+            storeFile = releaseStoreFile
+            storePassword = releaseStorePassword
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (canSignRelease) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ Rules:
 - Step 1 is only a Kotlin service hosting one Flutter key that types "a". Measure opening time, key lag and memory. If it misses the limits, stop and discuss.
 - Handle touches with raw pointer events (`Listener`), tracking each finger separately.
 - No suggestions, autocorrect, swipe typing, voice, stickers or GIFs.
-- No `INTERNET` permission in the release manifest. Never log or store typed text.
+- `INTERNET` is allowed in the release manifest only for the tap-to-run update check in About (`lib/app/updater.dart`). The keyboard service and its Flutter entrypoint (`keyboardMain`) must never use the network, and nothing runs in the background. CI rejects any other permission. Never log or store typed text.
 - Never save clipboard text from password fields or text marked sensitive.
 
 Layout data and several icons come from the LineageOS/Android keyboard (Apache 2.0). Keep the licence notice in the app.

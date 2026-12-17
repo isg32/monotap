@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../bridge/keyboard_api.g.dart';
 import 'settings_model.dart';
 import 'try_page.dart';
+import 'updater.dart';
 
 /// The three keyboard heights, as a percent of the design height.
 const heightShort = 88;
@@ -193,8 +195,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         _nav('Try the keyboard', 'Type here without switching', () => open(TryPage(model: model))),
-        _nav('Open source licences', 'Layout data from the Android keyboard, Apache 2.0', () => showLicensePage(
-            context: context, applicationName: 'Monotap')),
+        _nav('About', 'Version, updates, licences, developer', () => open(const AboutScreen())),
       ]),
     );
   }
@@ -329,5 +330,167 @@ class ThemeScreen extends StatelessWidget {
               onTap: () => model.change((x) => x.theme = r.$1),
             ),
         ]);
+  }
+}
+
+// ---------------------------------------------------------------- about
+
+/// Licences of what is bundled. The Android keyboard's NOTICE is registered in main.dart.
+const _licences = [
+  ('Android keyboard layouts and icons (LineageOS LatinIME)', 'Apache 2.0'),
+  ('Flutter', 'BSD-3'),
+  ('Pigeon', 'BSD-3'),
+  ('http, crypto, path_provider, url_launcher', 'BSD-3'),
+  ('path_drawing, characters', 'BSD-3'),
+  ('Unicode emoji data', 'Unicode licence'),
+];
+
+class AboutScreen extends StatefulWidget {
+  const AboutScreen({super.key});
+
+  @override
+  State<AboutScreen> createState() => _AboutScreenState();
+}
+
+class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
+  late final Updater _updater = Updater();
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _updater.installed().then((i) {
+      if (mounted) setState(() => _version = i.versionName);
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updater.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) _updater.resumed();
+  }
+
+  Future<void> _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  @override
+  Widget build(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Scaffold(
+      appBar: AppBar(title: const Text('About', style: TextStyle(fontWeight: FontWeight.w700))),
+      body: ListView(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20),
+          child: Column(children: [
+            Image.asset('assets/icon/icon.png', width: 132, height: 132),
+            const SizedBox(height: 14),
+            const Text('Monotap', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(_version == null ? '' : 'Version $_version', style: small),
+            const SizedBox(height: 6),
+            Text('A quiet keyboard with frets.', style: small),
+          ]),
+        ),
+        _heading('Updates'),
+        ListenableBuilder(listenable: _updater, builder: (_, _) => _UpdateTile(updater: _updater)),
+        _heading('Licences'),
+        for (final (name, licence) in _licences) ListTile(dense: true, title: Text(name), trailing: Text(licence, style: small)),
+        ListTile(
+          dense: true,
+          title: const Text('All licence texts'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showLicensePage(context: context, applicationName: 'Monotap'),
+        ),
+        _heading('Developer'),
+        ListTile(
+          leading: ClipOval(child: Image.asset('assets/images/developer.jpg', width: 44, height: 44, fit: BoxFit.cover)),
+          title: const Text('Sapan Gajjar'),
+          subtitle: const Text("You've probably guessed who made this app"),
+        ),
+        ListTile(
+          title: const Text('GitHub'),
+          trailing: Text('isg32', style: small),
+          onTap: () => _open('https://github.com/isg32'),
+        ),
+        ListTile(
+          title: const Text('LinkedIn'),
+          trailing: Text('sapangajjar101105', style: small),
+          onTap: () => _open('https://www.linkedin.com/in/sapangajjar101105/'),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            'What you type never leaves your phone and is never stored. '
+            'The only time Monotap goes online is when you tap "Check for updates".',
+            textAlign: TextAlign.center,
+            style: small,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _heading(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Text(t.toUpperCase(),
+            style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+      );
+}
+
+class _UpdateTile extends StatelessWidget {
+  const _UpdateTile({required this.updater});
+  final Updater updater;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = updater.state;
+    Widget button(String label, VoidCallback f) => FilledButton(onPressed: f, child: Text(label));
+    final (String title, String? sub, Widget? trailing) = switch (s) {
+      UpdateIdle() => ('Check for updates', 'Asks GitHub, only when you tap', null),
+      UpdateChecking() => ('Checking…', null, const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+      UpdateUpToDate() => ('Monotap is up to date', 'Tap to check again', null),
+      UpdateAvailable(:final release) => (
+          'Version ${release.version} is available',
+          [if (release.notes.isNotEmpty) release.notes.take(4).map((n) => '• $n').join('\n'), release.sizeLabel].join('\n'),
+          button('Download', updater.download),
+        ),
+      UpdateDownloading(:final release, :final progress) => (
+          'Downloading ${release.version}',
+          null,
+          SizedBox.square(dimension: 28, child: CircularProgressIndicator(value: progress, strokeWidth: 3)),
+        ),
+      UpdateReady(:final release) => ('Ready to install ${release.version}', 'Downloaded and checked', button('Install', updater.install)),
+      UpdateNeedsPermission() => (
+          'Allow installs first',
+          'Turn on "Install unknown apps" for Monotap, then come back',
+          button('Open', updater.allowInstalls),
+        ),
+      UpdateInstalling(:final confirming) => (confirming ? 'Confirm on the next screen' : 'Installing…', null, null),
+      UpdateFailed(:final message, :final reinstall) => (
+          message,
+          reinstall ? releasesPageUrl : 'Tap to try again',
+          null,
+        ),
+    };
+    final tappable = s is UpdateIdle || s is UpdateUpToDate || s is UpdateFailed;
+    return ListTile(
+      title: Text(title),
+      subtitle: sub == null ? null : Text(sub),
+      trailing: trailing,
+      onTap: !tappable
+          ? null
+          : s is UpdateFailed
+              ? (s.reinstall ? () => launchUrl(Uri.parse(releasesPageUrl), mode: LaunchMode.externalApplication) : () {
+                  updater.clearFailure();
+                  if (s.release == null) updater.check();
+                })
+              : updater.check,
+    );
   }
 }

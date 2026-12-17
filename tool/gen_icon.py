@@ -171,7 +171,7 @@ def m_polylines(key_top):
     return lines
 
 
-def render(mono=False, mask='circle', tint='#E8EAEB', bgc=None):
+def render(mono=False, mask='circle', tint='#E8EAEB', bgc=None, size=288):
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
     d = ImageDraw.Draw(im, 'RGBA')
     d.rectangle([0, 0, N, N], fill=bgc or (BG if not mono else '#2C2F33'))
@@ -207,7 +207,7 @@ def render(mono=False, mask='circle', tint='#E8EAEB', bgc=None):
     out = Image.new('RGBA', (N, N), (0, 0, 0, 0))
     out.paste(im, (0, 0), m)
     box = int((S - 72) / 2 * K)
-    return out.crop((box, box, N - box, N - box)).resize((288, 288), Image.LANCZOS)
+    return out.crop((box, box, N - box, N - box)).resize((size, size), Image.LANCZOS)
 
 
 os.makedirs('design/icon', exist_ok=True)
@@ -216,4 +216,6 @@ for i, im in enumerate([render(), render(mask='squircle'), render(mono=True, bgc
     sheet.paste(im, (16 + i * (288 + 16), 16), im)
 sheet.save('design/icon/preview.png')
 render(mask='circle').save('design/icon/icon_circle.png')
+os.makedirs('assets/icon', exist_ok=True)
+render(mask='circle', size=512).save('assets/icon/icon.png')   # shown in About
 print('ok')

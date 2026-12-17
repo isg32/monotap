@@ -1,0 +1,194 @@
+name: Build and release
+
+# Builds signed APKs (one per ABI) on every push to
+# main and publishes them as a GitHub release tagged v<version>-<short sha>,
+# with update.json, which
+# installed copies of Monotap read when you tap "Check for updates" in About (lib/app/updater.dart).
+# Bump the version in pubspec.yaml on every push: a release whose
+# versionCode isn't above the last one is refused.
+#
+# No keystore is committed. It comes from the MONOTAP_KEYSTORE_BASE64
+# secret (`base64 -w0 release-key.jks`), is decoded into the runner's temp
+# folder for the build, and android/app/build.gradle.kts reads it through
+# the MONOTAP_* variables, the same way build_signed.sh does locally.
+#
+# Secrets (in the "deployment" environment): MONOTAP_KEYSTORE_BASE64,
+# MONOTAP_KEYSTORE_PASSWORD, MONOTAP_KEY_PASSWORD and, optionally,
+# MONOTAP_KEY_ALIAS (defaults to "upload").
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    environment: deployment
+    steps:
+      # The whole history and tags: the update's notes list the commits since
+      # the last release.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          cache: true
+
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "SHA=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          {
+            echo 'MESSAGE<<EOM'
+            git log -1 --format='%s'
+            echo 'EOM'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Decode the release keystore
+        env:
+          MONOTAP_KEYSTORE_BASE64: ${{ secrets.MONOTAP_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$MONOTAP_KEYSTORE_BASE64" ]; then
+            echo "MONOTAP_KEYSTORE_BASE64 is not set" >&2
+            exit 1
+          fi
+          printf '%s' "$MONOTAP_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release-key.jks"
+
+      - run: flutter pub get
+
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build signed APKs
+        env:
+          MONOTAP_KEYSTORE_FILE: ${{ runner.temp }}/release-key.jks
+          MONOTAP_KEYSTORE_PASSWORD: ${{ secrets.MONOTAP_KEYSTORE_PASSWORD }}
+          MONOTAP_KEY_PASSWORD: ${{ secrets.MONOTAP_KEY_PASSWORD }}
+          MONOTAP_KEY_ALIAS: ${{ secrets.MONOTAP_KEY_ALIAS }}
+        run: flutter build apk --release --split-per-abi
+
+      - name: Check the keyboard's privacy rules in the release manifest
+        run: |
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT2" dump permissions build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            | sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p" | sort > "$RUNNER_TEMP/perms.txt"
+          cat "$RUNNER_TEMP/perms.txt"
+          # INTERNET is only for the update check in About. Nothing else may be added
+          # (no clipboard-reading, accessibility, storage or contacts permissions).
+          UNEXPECTED=$(grep -v -x -e android.permission.INTERNET \
+            -e android.permission.REQUEST_INSTALL_PACKAGES \
+            -e android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION \
+            -e 'com.isg32.monotap.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' "$RUNNER_TEMP/perms.txt" || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "Unexpected permissions in the release build:" >&2; echo "$UNEXPECTED" >&2; exit 1
+          fi
+
+      - name: Check the APKs are signed with the release key
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            | grep -q "Android Debug" && { echo "Signed with the debug key" >&2; exit 1; } || true
+
+      # update.json is what Monotap reads to update itself (lib/app/updater.dart):
+      # each APK's URL, size, SHA-256 and versionCode (read from the APK, since
+      # --split-per-abi adds 1000 × the ABI), and the commits since the last release as "What's new".
+      - name: Write the update manifest
+        env:
+          TAG: v${{ steps.version.outputs.VERSION }}-${{ steps.version.outputs.SHA }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
+          REPO: ${{ github.repository }}
+        run: |
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="-1"; fi
+          git log --no-merges --format='%s' $RANGE > "$RUNNER_TEMP/notes.txt"
+          python3 - "$AAPT2" <<'PY'
+          import hashlib, json, os, re, subprocess, sys, datetime
+          aapt2 = sys.argv[1]
+          tag, version, repo = os.environ["TAG"], os.environ["VERSION"], os.environ["REPO"]
+          out = "build/app/outputs/flutter-apk"
+          apks = {}
+          for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+              name = f"app-{abi}-release.apk"
+              path = f"{out}/{name}"
+              badging = subprocess.run([aapt2, "dump", "badging", path],
+                                       capture_output=True, text=True, check=True).stdout
+              code = int(re.search(r"versionCode='(\d+)'", badging).group(1))
+              sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
+              apks[abi] = {
+                  "url": f"https://github.com/{repo}/releases/download/{tag}/{name}",
+                  "sha256": sha,
+                  "size": os.path.getsize(path),
+                  "versionCode": code,
+              }
+          notes = []
+          for line in open(os.environ["RUNNER_TEMP"] + "/notes.txt"):
+              line = re.sub(r"\s*\(\d+\.\d+\.\d+\)\s*$", "", line.strip())
+              if line and line not in notes:
+                  notes.append(line)
+          manifest = {
+              "version": version,
+              "build": apks["arm64-v8a"]["versionCode"] % 1000,
+              "published": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "notes": notes[:12],
+              "apks": apks,
+          }
+          json.dump(manifest, open(f"{out}/update.json", "w"), indent=2)
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      # A release no phone can install (the version wasn't bumped) would sit
+      # there as "latest" and offer nothing: stop instead.
+      - name: Check the version went up
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          NEW=$(python3 -c "import json;print(json.load(open('build/app/outputs/flutter-apk/update.json'))['apks']['arm64-v8a']['versionCode'])")
+          OLD=$(curl -fsSL "https://github.com/$REPO/releases/latest/download/update.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin)['apks']['arm64-v8a']['versionCode'])" 2>/dev/null || echo 0)
+          echo "versionCode $OLD -> $NEW"
+          if [ "$NEW" -le "$OLD" ]; then
+            echo "versionCode $NEW is not above the last release's $OLD: bump the version in pubspec.yaml" >&2
+            exit 1
+          fi
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release-key.jks"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.VERSION }}-${{ steps.version.outputs.SHA }}
+          name: Monotap ${{ steps.version.outputs.VERSION }}
+          make_latest: true
+          prerelease: false
+          draft: false
+          body: |
+            **Commit:** ${{ steps.version.outputs.SHA }}
+            **Message:** ${{ steps.version.outputs.MESSAGE }}
+
+            For most phones: `app-arm64-v8a-release.apk`.
+          files: |
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            build/app/outputs/flutter-apk/app-x86_64-release.apk
+            build/app/outputs/flutter-apk/update.json

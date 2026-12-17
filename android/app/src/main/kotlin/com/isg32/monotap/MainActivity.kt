@@ -12,6 +12,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val stores = Stores.get(this)
+        // Over-the-air updates, only when asked for in About (lib/app/updater.dart).
+        Updater.register(this, flutterEngine.dartExecutor.binaryMessenger)
         AppHost.setUp(flutterEngine.dartExecutor.binaryMessenger, object : AppHost {
             override fun getSettings(): Settings = stores.settings()
             override fun saveSettings(settings: Settings) = stores.saveSettings(settings)

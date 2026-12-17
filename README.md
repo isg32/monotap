@@ -34,3 +34,15 @@ Then turn the keyboard on in Settings, or open the app and follow Setup.
 
 Layout data and several icons come from the LineageOS Android keyboard (Apache 2.0).
 The notice is in `assets/licenses/LINEAGEOS_NOTICE` and shows under Settings, Open source licences.
+
+## Releases and updates
+
+- Every push to `main` runs `.github/workflows/release.yml`: analyse, test, build signed APKs (one per ABI),
+  check the manifest's permissions, and publish a GitHub release with an `update.json`.
+- **Bump `version:` in `pubspec.yaml` on every push**, or the release is refused (the versionCode must go up).
+- Secrets (environment `deployment`): `MONOTAP_KEYSTORE_BASE64` (`base64 -w0 release-key.jks`),
+  `MONOTAP_KEYSTORE_PASSWORD`, `MONOTAP_KEY_PASSWORD`, optional `MONOTAP_KEY_ALIAS` (default `upload`).
+- Local signed build: copy `.env.example` to `.env`, fill it in, run `./build_signed.sh`.
+- OTA: Settings > About > Check for updates reads the latest release's `update.json`, downloads the APK, checks
+  size, SHA-256 and that it is signed by the same key, then hands it to Android. Only when tapped.
+  A copy signed with a different key (e.g. a debug build) cannot update itself; install a release APK once.

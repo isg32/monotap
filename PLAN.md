@@ -59,7 +59,7 @@ These are goals I set, not measurements. Flutter’s own guide puts engine start
 
 ## Privacy rules
 
-- No internet permission in the release build. Flutter adds it to debug builds only, so check the release manifest.
+- Internet permission is in the release build for one reason: About's "Check for updates" (OTA from GitHub Releases), run only when tapped. The keyboard service never uses the network. CI fails the release if any permission beyond INTERNET, REQUEST_INSTALL_PACKAGES and UPDATE_PACKAGES_WITHOUT_USER_ACTION appears.
 - Never save anything typed. Only clipboard history and recent emoji are stored, on the phone.
 - Skip history in password fields, in private-browsing fields and for text marked sensitive.
 - Leave this app’s data out of cloud backup.

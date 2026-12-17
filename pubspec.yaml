@@ -36,6 +36,10 @@ dependencies:
   cupertino_icons: ^1.0.8
   path_drawing: ^1.0.1
   characters: ^1.4.1
+  http: ^1.7.0
+  crypto: ^3.0.8
+  path_provider: ^2.1.6
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +68,8 @@ flutter:
   assets:
     - assets/emoji/emoji.json
     - assets/licenses/LINEAGEOS_NOTICE
+    - assets/icon/icon.png
+    - assets/images/developer.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:
