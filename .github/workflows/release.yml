@@ -147,6 +147,7 @@ jobs:
           notes = []
           for line in open(os.environ["RUNNER_TEMP"] + "/notes.txt"):
               line = re.sub(r"\s*\(\d+\.\d+\.\d+\)\s*$", "", line.strip())
+              line = re.sub(r"\s*\[skip ci\]", "", line).strip()
               if line and line not in notes:
                   notes.append(line)
           manifest = {
