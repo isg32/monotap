@@ -261,8 +261,17 @@ class KeyboardController extends ChangeNotifier {
     if (_page == KeyboardPage.clipboard) _loadClips();
   }
 
+  int _lastNav = 0;
+  void _pushNavColor() {
+    final c = colors.functionKey.toARGB32();
+    if (c == _lastNav) return;
+    _lastNav = c;
+    _safe(() => host.setNavigationColor(c));
+  }
+
   double _lastHeight = 0;
   void _pushHeight() {
+    _pushNavColor();
     final h = totalHeight;
     if (h == _lastHeight) return;
     _lastHeight = h;

@@ -121,6 +121,8 @@ class FakeHost extends ChangeNotifier implements KeyboardHost {
   }
 
   @override
+  Future<void> setNavigationColor(int argb) async {}
+  @override
   Future<FieldInfo> getFieldInfo() async => field;
   @override
   Future<Settings> getSettings() async => settings;

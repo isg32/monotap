@@ -720,6 +720,8 @@ interface KeyboardHost {
   fun hideKeyboard()
   fun keyFeedback()
   fun setHeightDp(dp: Double)
+  /** Colour behind the system navigation bar, so the keyboard looks like one piece. */
+  fun setNavigationColor(argb: Long)
   fun openSettings()
   /** Text the phone clipboard holds now. For password-manager pastes only. */
   fun pasteSystemClipboard()
@@ -946,6 +948,24 @@ interface KeyboardHost {
             val dpArg = args[0] as Double
             val wrapped: List<Any?> = try {
               api.setHeightDp(dpArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              KeyboardApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fret_keyboard.KeyboardHost.setNavigationColor$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val argbArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.setNavigationColor(argbArg)
               listOf(null)
             } catch (exception: Throwable) {
               KeyboardApiPigeonUtils.wrapError(exception)

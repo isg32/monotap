@@ -147,6 +147,9 @@ abstract class KeyboardHost {
   void hideKeyboard();
   void keyFeedback();
   void setHeightDp(double dp);
+
+  /// Colour behind the system navigation bar, so the keyboard looks like one piece.
+  void setNavigationColor(int argb);
   void openSettings();
 
   /// Text the phone clipboard holds now. For password-manager pastes only.

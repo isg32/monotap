@@ -15,6 +15,8 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.FrameLayout
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import io.flutter.FlutterInjector
@@ -38,6 +40,8 @@ import kotlinx.coroutines.launch
 class FretImeService : InputMethodService() {
     private var engine: FlutterEngine? = null
     private var flutterView: FlutterView? = null
+    private var root: FrameLayout? = null
+    private var navColor = 0xFF0F1112.toInt()
     private var flutter: KeyboardFlutter? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var stores: Stores
@@ -108,10 +112,24 @@ class FretImeService : InputMethodService() {
         flutterView?.detachFromFlutterEngine()
         // Texture view: a SurfaceView inside the keyboard window can show a black frame.
         val view = FlutterView(this, FlutterTextureView(this))
-        view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx())
         view.attachToFlutterEngine(e)
         flutterView = view
-        return view
+        // The keys sit above the system navigation bar: pad the bottom by its height and
+        // paint that strip in the theme colour.
+        val box = FrameLayout(this)
+        box.setBackgroundColor(navColor)
+        box.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx()))
+        box.setOnApplyWindowInsetsListener { v, insets ->
+            val bottom = if (Build.VERSION.SDK_INT >= 30) {
+                insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            } else {
+                @Suppress("DEPRECATION") insets.systemWindowInsetBottom
+            }
+            v.setPadding(0, 0, 0, bottom)
+            insets
+        }
+        root = box
+        return box
     }
 
     private fun heightPx(): Int = (heightDp * resources.displayMetrics.density).toInt()
@@ -435,6 +453,11 @@ class FretImeService : InputMethodService() {
             val lp = v.layoutParams ?: return
             lp.height = heightPx()
             v.layoutParams = lp
+        }
+
+        override fun setNavigationColor(argb: Long) {
+            navColor = argb.toInt()
+            root?.setBackgroundColor(navColor)
         }
 
         override fun openSettings() {
