@@ -25,6 +25,12 @@ void main() {
     expect(UpdateRelease.fromManifest({'apks': 5}, 'arm64-v8a'), isNull);
   });
 
+  test('plain http is accepted only when explicitly allowed (local test server)', () {
+    final m = manifest(url: 'http://127.0.0.1:8765/a.apk');
+    expect(UpdateRelease.fromManifest(m, 'arm64-v8a'), isNull);
+    expect(UpdateRelease.fromManifest(m, 'arm64-v8a', allowInsecure: true), isNotNull);
+  });
+
   test('the update URL points at the Monotap repo', () {
     expect(updateManifestUrl, contains('/monotap/releases/latest/download/update.json'));
   });

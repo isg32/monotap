@@ -40,7 +40,9 @@ class UpdateRelease {
   final int versionCode;
 
   /// The release in an `update.json` for [abi], or null when it has no APK for it (or isn't readable).
-  static UpdateRelease? fromManifest(Map<String, Object?> j, String? abi) {
+  ///
+  /// [allowInsecure] accepts plain http, for testing against a local server in non-release builds.
+  static UpdateRelease? fromManifest(Map<String, Object?> j, String? abi, {bool allowInsecure = false}) {
     final apks = j['apks'];
     if (apks is! Map) return null;
     final apk = apks[abi ?? 'arm64-v8a'] ?? apks['arm64-v8a'];
@@ -49,7 +51,7 @@ class UpdateRelease {
     if (url is! String || sha is! String || size is! num || code is! num) return null;
     // Only ever fetch from GitHub over HTTPS: a tampered manifest must not point elsewhere.
     final uri = Uri.tryParse(url);
-    if (uri == null || uri.scheme != 'https') return null;
+    if (uri == null || !(uri.scheme == 'https' || (allowInsecure && uri.scheme == 'http'))) return null;
     return UpdateRelease(
       version: (j['version'] as String?) ?? '',
       notes: [
@@ -190,6 +192,7 @@ class Updater extends ChangeNotifier {
       final release = UpdateRelease.fromManifest(
         jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, Object?>,
         me.abi,
+        allowInsecure: !kReleaseMode,
       );
       if (release == null || release.versionCode <= me.versionCode) {
         state = const UpdateUpToDate();
@@ -300,7 +303,7 @@ class Updater extends ChangeNotifier {
         await res.stream.drain<void>();
         if (next == null) break;
         at = at.resolve(next);
-        if (at.scheme != 'https') break;
+        if (at.scheme != 'https' && kReleaseMode) break;
         continue;
       }
       return res;
