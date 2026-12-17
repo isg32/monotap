@@ -1,4 +1,4 @@
-package com.isg32.fret_keyboard
+package com.isg32.monotap
 
 import android.app.Activity
 import android.content.ClipData
@@ -18,7 +18,7 @@ import android.widget.TextView
  * Debug builds only. One text box per run, so adb tests can type into a known field
  * type and read back exactly what arrived. Never part of a release build.
  *
- *   am start -n com.isg32.fret_keyboard/.TestbedActivity --es type email
+ *   am start -n com.isg32.monotap/.TestbedActivity --es type email
  *   --es clip "text"  [--ez sensitive true]   puts text on the clipboard
  */
 class TestbedActivity : Activity() {

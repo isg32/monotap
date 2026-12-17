@@ -656,7 +656,7 @@ class KeyboardHost {
 
 
   Future<FieldInfo> getFieldInfo() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getFieldInfo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.getFieldInfo$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -674,7 +674,7 @@ class KeyboardHost {
   }
 
   Future<Settings> getSettings() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.getSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -692,7 +692,7 @@ class KeyboardHost {
   }
 
   Future<Environment> getEnvironment() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getEnvironment$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.getEnvironment$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -710,7 +710,7 @@ class KeyboardHost {
   }
 
   Future<void> commitText(String text) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.commitText$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.commitText$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -728,7 +728,7 @@ class KeyboardHost {
 
   /// Space, with the double-space full stop when enabled. Kotlin decides.
   Future<void> typeSpace() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.typeSpace$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.typeSpace$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -745,7 +745,7 @@ class KeyboardHost {
   }
 
   Future<void> deleteBackward() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteBackward$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.deleteBackward$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -762,7 +762,7 @@ class KeyboardHost {
   }
 
   Future<void> deleteWord() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteWord$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.deleteWord$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -780,7 +780,7 @@ class KeyboardHost {
 
   /// Brings back the word the last swipe removed, if it was under 4 s ago.
   Future<bool> restoreWord() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.restoreWord$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.restoreWord$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -798,7 +798,7 @@ class KeyboardHost {
   }
 
   Future<void> moveCursor(int delta) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.moveCursor$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.moveCursor$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -815,7 +815,7 @@ class KeyboardHost {
   }
 
   Future<void> performEnter() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.performEnter$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.performEnter$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -832,7 +832,7 @@ class KeyboardHost {
   }
 
   Future<void> hideKeyboard() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.hideKeyboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.hideKeyboard$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -849,7 +849,7 @@ class KeyboardHost {
   }
 
   Future<void> keyFeedback() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.keyFeedback$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.keyFeedback$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -866,7 +866,7 @@ class KeyboardHost {
   }
 
   Future<void> setHeightDp(double dp) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.setHeightDp$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.setHeightDp$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -884,7 +884,7 @@ class KeyboardHost {
 
   /// Colour behind the system navigation bar, so the keyboard looks like one piece.
   Future<void> setNavigationColor(int argb) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.setNavigationColor$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.setNavigationColor$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -901,7 +901,7 @@ class KeyboardHost {
   }
 
   Future<void> openSettings() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.openSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.openSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -919,7 +919,7 @@ class KeyboardHost {
 
   /// Text the phone clipboard holds now. For password-manager pastes only.
   Future<void> pasteSystemClipboard() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteSystemClipboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.pasteSystemClipboard$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -936,7 +936,7 @@ class KeyboardHost {
   }
 
   Future<String?> getChip() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getChip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.getChip$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -954,7 +954,7 @@ class KeyboardHost {
   }
 
   Future<void> pasteChip() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteChip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.pasteChip$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -971,7 +971,7 @@ class KeyboardHost {
   }
 
   Future<List<ClipItem>> getClipboard() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getClipboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.getClipboard$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -989,7 +989,7 @@ class KeyboardHost {
   }
 
   Future<void> pasteClip(int id) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.pasteClip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.pasteClip$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1006,7 +1006,7 @@ class KeyboardHost {
   }
 
   Future<void> setPinned(int id, bool pinned) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.setPinned$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.setPinned$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1023,7 +1023,7 @@ class KeyboardHost {
   }
 
   Future<void> deleteClip(int id) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.deleteClip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.deleteClip$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1040,7 +1040,7 @@ class KeyboardHost {
   }
 
   Future<void> clearUnpinned() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.clearUnpinned$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.clearUnpinned$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1058,7 +1058,7 @@ class KeyboardHost {
 
   /// Restores the last delete or clear, if it was under 5 s ago.
   Future<void> undoClipboard() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.undoClipboard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.undoClipboard$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1075,7 +1075,7 @@ class KeyboardHost {
   }
 
   Future<List<bool>> emojiSupported(List<String> emoji) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.emojiSupported$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.emojiSupported$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1093,7 +1093,7 @@ class KeyboardHost {
   }
 
   Future<EmojiState> getEmojiState() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.getEmojiState$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.getEmojiState$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1111,7 +1111,7 @@ class KeyboardHost {
   }
 
   Future<void> addRecentEmoji(String emoji) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.addRecentEmoji$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.addRecentEmoji$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1128,7 +1128,7 @@ class KeyboardHost {
   }
 
   Future<void> setSkin(String base, String variant) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.KeyboardHost.setSkin$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.KeyboardHost.setSkin$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1170,7 +1170,7 @@ abstract class KeyboardFlutter {
     messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onStartInput$messageChannelSuffix', pigeonChannelCodec,
+          'dev.flutter.pigeon.monotap.KeyboardFlutter.onStartInput$messageChannelSuffix', pigeonChannelCodec,
           binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
@@ -1191,7 +1191,7 @@ abstract class KeyboardFlutter {
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onFinishInput$messageChannelSuffix', pigeonChannelCodec,
+          'dev.flutter.pigeon.monotap.KeyboardFlutter.onFinishInput$messageChannelSuffix', pigeonChannelCodec,
           binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
@@ -1210,7 +1210,7 @@ abstract class KeyboardFlutter {
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onAutoCaps$messageChannelSuffix', pigeonChannelCodec,
+          'dev.flutter.pigeon.monotap.KeyboardFlutter.onAutoCaps$messageChannelSuffix', pigeonChannelCodec,
           binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
@@ -1231,7 +1231,7 @@ abstract class KeyboardFlutter {
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onChipChanged$messageChannelSuffix', pigeonChannelCodec,
+          'dev.flutter.pigeon.monotap.KeyboardFlutter.onChipChanged$messageChannelSuffix', pigeonChannelCodec,
           binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
@@ -1252,7 +1252,7 @@ abstract class KeyboardFlutter {
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onClipboardChanged$messageChannelSuffix', pigeonChannelCodec,
+          'dev.flutter.pigeon.monotap.KeyboardFlutter.onClipboardChanged$messageChannelSuffix', pigeonChannelCodec,
           binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
@@ -1271,7 +1271,7 @@ abstract class KeyboardFlutter {
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onSettingsChanged$messageChannelSuffix', pigeonChannelCodec,
+          'dev.flutter.pigeon.monotap.KeyboardFlutter.onSettingsChanged$messageChannelSuffix', pigeonChannelCodec,
           binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
@@ -1292,7 +1292,7 @@ abstract class KeyboardFlutter {
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.fret_keyboard.KeyboardFlutter.onEnvironmentChanged$messageChannelSuffix', pigeonChannelCodec,
+          'dev.flutter.pigeon.monotap.KeyboardFlutter.onEnvironmentChanged$messageChannelSuffix', pigeonChannelCodec,
           binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
@@ -1332,7 +1332,7 @@ class AppHost {
 
 
   Future<Settings> getSettings() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.getSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.AppHost.getSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1350,7 +1350,7 @@ class AppHost {
   }
 
   Future<void> saveSettings(Settings settings) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.saveSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.AppHost.saveSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1367,7 +1367,7 @@ class AppHost {
   }
 
   Future<Environment> getEnvironment() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.getEnvironment$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.AppHost.getEnvironment$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1385,7 +1385,7 @@ class AppHost {
   }
 
   Future<SetupStatus> getSetupStatus() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.getSetupStatus$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.AppHost.getSetupStatus$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1403,7 +1403,7 @@ class AppHost {
   }
 
   Future<void> openImeSettings() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.openImeSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.AppHost.openImeSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1420,7 +1420,7 @@ class AppHost {
   }
 
   Future<void> showImePicker() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.showImePicker$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.AppHost.showImePicker$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1437,7 +1437,7 @@ class AppHost {
   }
 
   Future<void> clearClipboardHistory() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fret_keyboard.AppHost.clearClipboardHistory$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.monotap.AppHost.clearClipboardHistory$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,

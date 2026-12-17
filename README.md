@@ -1,4 +1,4 @@
-# Fret keyboard
+# Monotap
 
 An Android keyboard: a Kotlin `InputMethodService` hosting a Flutter UI, joined by Pigeon.
 Read `PLAN.md` for the design and `CLAUDE.md` for the working rules.
@@ -27,7 +27,7 @@ Then turn the keyboard on in Settings, or open the app and follow Setup.
 | `lib/ui/` | One painter draws every key; a `Listener` tracks each finger |
 | `lib/keyboard/keyboard_main.dart` | Entry point the IME service runs |
 | `lib/app/` | Setup, settings and the "Try the keyboard" page |
-| `android/.../FretImeService.kt` | The keyboard service: text, clipboard, feedback |
+| `android/.../MonotapImeService.kt` | The keyboard service: text, clipboard, feedback |
 | `android/.../Stores.kt` | Settings, recent emoji, clipboard history (in `noBackupFilesDir`) |
 
 ## Licence notice

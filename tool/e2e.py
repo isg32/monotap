@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end test of the keyboard on a connected phone, driven over adb.
 
-Needs a debug build installed (it carries TestbedActivity) and Fret keyboard enabled
+Needs a debug build installed (it carries TestbedActivity) and Monotap enabled
 and selected. Run:  python3 -I tool/e2e.py [name-filter]
 
 Touches are injected with `input`, so they go through the real keyboard window. What
@@ -10,7 +10,7 @@ the test box on the phone and in this script's memory.
 """
 import io, subprocess, sys, time, xml.etree.ElementTree as ET
 
-PKG = 'com.isg32.fret_keyboard'
+PKG = 'com.isg32.monotap'
 D = 2.625            # px per dp on the test phone (420 dpi)
 W = 1084             # screen width px
 KB_BOTTOM = 2273     # bottom edge of the keys: screen bottom minus nav bar inset minus 28 dp extra
@@ -451,11 +451,11 @@ def main():
     cur = sh('settings get secure default_input_method').strip()
     print('default IME:', cur)
     if not cur.startswith(PKG):
-        sys.exit('Select Fret keyboard first: adb shell ime set com.isg32.fret_keyboard/.FretImeService')
+        sys.exit('Select Monotap first: adb shell ime set com.isg32.monotap/.MonotapImeService')
     sh('input keyevent KEYCODE_WAKEUP')
     for t in TESTS:
         if sh('settings get secure default_input_method').strip().startswith(PKG) is False:
-            sys.exit('The phone switched away from Fret keyboard during the run.')
+            sys.exit('The phone switched away from Monotap during the run.')
         if flt in t.__name__:
             try:
                 t()

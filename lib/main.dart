@@ -18,5 +18,5 @@ Future<void> main() async {
     );
   });
   final model = await SettingsModel.load();
-  runApp(FretApp(model: model));
+  runApp(MonotapApp(model: model));
 }

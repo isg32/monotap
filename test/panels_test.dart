@@ -3,10 +3,10 @@ import 'dart:ui';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fret_keyboard/app/fake_host.dart';
-import 'package:fret_keyboard/bridge/keyboard_api.g.dart';
-import 'package:fret_keyboard/core/controller.dart';
-import 'package:fret_keyboard/core/layout.dart';
+import 'package:monotap/app/fake_host.dart';
+import 'package:monotap/bridge/keyboard_api.g.dart';
+import 'package:monotap/core/controller.dart';
+import 'package:monotap/core/layout.dart';
 
 Settings _s() => Settings(
       autoCaps: true, numberRow: false, numberRowPasswords: true, cornerMarks: false,

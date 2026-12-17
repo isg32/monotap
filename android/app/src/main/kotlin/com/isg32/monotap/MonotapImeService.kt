@@ -1,4 +1,4 @@
-package com.isg32.fret_keyboard
+package com.isg32.monotap
 
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  *
  * Never log or store anything that is typed.
  */
-class FretImeService : InputMethodService() {
+class MonotapImeService : InputMethodService() {
     private var engine: FlutterEngine? = null
     private var flutterView: FlutterView? = null
     private var root: FrameLayout? = null
@@ -76,7 +76,7 @@ class FretImeService : InputMethodService() {
         e.dartExecutor.executeDartEntrypoint(
             DartExecutor.DartEntrypoint(
                 loader.findAppBundlePath(),
-                "package:fret_keyboard/keyboard/keyboard_main.dart",
+                "package:monotap/keyboard/keyboard_main.dart",
                 "keyboardMain",
             )
         )
@@ -307,7 +307,7 @@ class FretImeService : InputMethodService() {
         )
 
         override fun getSettings(): Settings = stores.settings()
-        override fun getEnvironment(): Environment = environment(this@FretImeService)
+        override fun getEnvironment(): Environment = environment(this@MonotapImeService)
 
         override fun commitText(text: String) {
             currentInputConnection?.commitText(text, 1)
@@ -466,7 +466,7 @@ class FretImeService : InputMethodService() {
         }
 
         override fun openSettings() {
-            val i = Intent(this@FretImeService, MainActivity::class.java)
+            val i = Intent(this@MonotapImeService, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             requestHideSelf(0)
             startActivity(i)
@@ -474,7 +474,7 @@ class FretImeService : InputMethodService() {
 
         override fun pasteSystemClipboard() {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val t = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(this@FretImeService) }.getOrNull()
+            val t = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(this@MonotapImeService) }.getOrNull()
             if (!t.isNullOrEmpty()) currentInputConnection?.commitText(t, 1)
         }
 

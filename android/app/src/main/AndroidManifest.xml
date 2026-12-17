@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="fret_keyboard"
+        android:label="Monotap"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -29,7 +29,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".FretImeService"
+            android:name=".MonotapImeService"
             android:label="@string/ime_name"
             android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">

@@ -1,4 +1,4 @@
-package com.isg32.fret_keyboard
+package com.isg32.monotap
 
 import android.content.ClipData
 import android.content.ClipDescription
@@ -17,7 +17,7 @@ import java.io.File
  */
 class Stores private constructor(private val ctx: Context) {
     private val prefs: SharedPreferences =
-        ctx.getSharedPreferences("fret_settings", Context.MODE_PRIVATE)
+        ctx.getSharedPreferences("monotap_settings", Context.MODE_PRIVATE)
 
     companion object {
         @Volatile

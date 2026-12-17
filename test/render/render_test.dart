@@ -7,12 +7,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fret_keyboard/app/fake_host.dart';
-import 'package:fret_keyboard/bridge/keyboard_api.g.dart';
-import 'package:fret_keyboard/core/controller.dart';
-import 'package:fret_keyboard/core/layout.dart';
-import 'package:fret_keyboard/ui/keyboard_painter.dart';
-import 'package:fret_keyboard/ui/keyboard_view.dart';
+import 'package:monotap/app/fake_host.dart';
+import 'package:monotap/bridge/keyboard_api.g.dart';
+import 'package:monotap/core/controller.dart';
+import 'package:monotap/core/layout.dart';
+import 'package:monotap/ui/keyboard_painter.dart';
+import 'package:monotap/ui/keyboard_view.dart';
 
 Settings _s({bool numberRow = false}) => Settings(
       autoCaps: true, numberRow: numberRow, numberRowPasswords: true, cornerMarks: false,

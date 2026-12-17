@@ -39,15 +39,15 @@ ThemeData appTheme() => ThemeData(
       ),
     );
 
-class FretApp extends StatefulWidget {
-  const FretApp({super.key, required this.model});
+class MonotapApp extends StatefulWidget {
+  const MonotapApp({super.key, required this.model});
   final SettingsModel model;
 
   @override
-  State<FretApp> createState() => _FretAppState();
+  State<MonotapApp> createState() => _MonotapAppState();
 }
 
-class _FretAppState extends State<FretApp> with WidgetsBindingObserver {
+class _MonotapAppState extends State<MonotapApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -68,7 +68,7 @@ class _FretAppState extends State<FretApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Fret keyboard',
+        title: 'Monotap',
         debugShowCheckedModeBanner: false,
         theme: appTheme(),
         home: ListenableBuilder(
@@ -194,7 +194,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         _nav('Try the keyboard', 'Type here without switching', () => open(TryPage(model: model))),
         _nav('Open source licences', 'Layout data from the Android keyboard, Apache 2.0', () => showLicensePage(
-            context: context, applicationName: 'Fret keyboard')),
+            context: context, applicationName: 'Monotap')),
       ]),
     );
   }

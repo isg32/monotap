@@ -1,4 +1,4 @@
-package com.isg32.fret_keyboard
+package com.isg32.monotap
 
 import android.content.Context
 import android.content.Intent
@@ -7,7 +7,7 @@ import android.view.inputmethod.InputMethodManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
-/** The settings and setup app. The keyboard itself is [FretImeService]. */
+/** The settings and setup app. The keyboard itself is [MonotapImeService]. */
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

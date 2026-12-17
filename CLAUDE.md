@@ -1,4 +1,4 @@
-# Fret keyboard
+# Monotap
 
 An Android keyboard (IME). Kotlin `InputMethodService` hosting a Flutter UI, with Pigeon between them.
 
